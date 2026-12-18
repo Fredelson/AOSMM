@@ -177,7 +177,7 @@ export default function MediaFileCard({
                         <Typography
                             variant="caption"
                             color="text.secondary"
-                            textAlign="center"
+                            sx={{ textAlign: "center" }}
                         >
                             {previewError
                                 ? "Preview unavailable"
