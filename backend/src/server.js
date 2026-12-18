@@ -1,0 +1,31 @@
+/** Process entry point. Do not log secrets or exception stacks on startup failure. */
+import { readConfig } from "./config/environment.js";
+import { createLogger } from "./utils/logger.js";
+import { startServer } from "./http/server.js";
+
+try {
+    const config = readConfig();
+    const logger = createLogger(config.logLevel);
+    const runtime = await startServer({config,logger});
+    let closing = false;
+    async function shutdown(signal) {
+        if (closing) return;
+        closing = true;
+        logger.info("shutdown_started",{signal});
+        try { await runtime.stop();logger.info("shutdown_complete"); }
+        catch { process.exitCode=1;logger.error("shutdown_failed"); }
+    }
+    process.once("SIGINT",()=>void shutdown("SIGINT"));
+    process.once("SIGTERM",()=>void shutdown("SIGTERM"));
+    runtime.server.on("error",()=>{
+        process.exitCode=1;
+        logger.error("server_error");
+        void shutdown("server_error");
+    });
+} catch (error) {
+    // Only known config field names / error codes, never underlying connection strings.
+    const message = /^Invalid backend configuration: [A-Z_, ]+$/.test(error?.message || "") ? error.message :
+        error?.code === "EADDRINUSE" ? "API port already in use. Check AOSMM_PORT and the existing process." : "Backend could not start. Check local configuration and port.";
+    console.error(message);
+    process.exitCode = 1;
+}

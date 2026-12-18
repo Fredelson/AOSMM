@@ -1,0 +1,51 @@
+/** Express application factory: no listener or external side effect on import. */
+import express from "express";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
+import { readConfig } from "./config/environment.js";
+import { SERVICE } from "./config/service.js";
+import { createLogger } from "./utils/logger.js";
+import { requestContext } from "./http/request-context.js";
+import { localAccess } from "./http/local-access.js";
+import { success,failure,errorHandler } from "./http/responses.js";
+import { systemRoutes } from "./modules/system/routes.js";
+
+export function createApp({config=readConfig(),logger=createLogger(config.logLevel)}={}) {
+    const app = express();
+    app.disable("x-powered-by");
+    app.set("trust proxy",false);
+    app.set("case sensitive routing",true);
+    app.set("strict routing",true);
+    app.set("etag",false);
+
+    app.use(requestContext(logger));
+    // TLS and HTTPS enforcement belong to deployment. Local API uses explicit HTTP.
+    app.use(helmet({strictTransportSecurity:false,contentSecurityPolicy:{
+        directives:{"default-src":["'none'"],"frame-ancestors":["'none'"],"base-uri":["'none'"],"upgrade-insecure-requests":null}
+    }}));
+    app.use(...localAccess(config));
+
+    // In-memory, single-process limiter only. No proxy-derived client identity.
+    app.use(rateLimit({
+        windowMs:60_000,
+        limit:config.rateLimit,
+        standardHeaders:"draft-7",
+        legacyHeaders:false,
+        validate:{xForwardedForHeader:false},
+        handler:(req,res)=>failure(req,res,429,"RATE_LIMITED","Too many requests. Try again later.")
+    }));
+    // The only current payload parser is bounded and compression is disabled.
+    app.use(express.json({limit:"256kb",strict:true,inflate:false}));
+
+    app.get("/",(req,res)=>success(req,res,{service:SERVICE.name,version:SERVICE.version,health:SERVICE.apiPrefix+"/health",readiness:SERVICE.apiPrefix+"/ready",apiDocumentation:SERVICE.apiPrefix+"/openapi.json"}));
+    app.all("/",(req,res)=>{
+        res.setHeader("Allow","GET, HEAD, OPTIONS");
+        return failure(req,res,405,"METHOD_NOT_ALLOWED","This endpoint is read-only.");
+    });
+    app.use(SERVICE.apiPrefix,systemRoutes());
+
+    // No placeholder mutation endpoints, credential endpoints, or fake successes.
+    app.use((req,res)=>failure(req,res,404,"NOT_FOUND","API endpoint not found."));
+    app.use(errorHandler(logger));
+    return app;
+}

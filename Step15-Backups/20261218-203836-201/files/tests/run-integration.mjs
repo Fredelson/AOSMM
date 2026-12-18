@@ -1,0 +1,187 @@
+/** Zero-dependency, real-browser frontend tests.
+ * Uses Chromium/Chrome/Edge via DevTools with a disposable profile and private temporary Vite port.
+ * Never touches the normal browser profile, normal app port or real saved records.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:net";
+import process from "node:process";
+
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const profile=mkdtempSync(join(tmpdir(),"aosmm-step14-test-"));
+const children=[];
+let ws;
+const failures=[];
+function assert(condition,message){if(!condition)throw Error(message);}
+async function until(test, label, timeout=30000){
+    const end=Date.now()+timeout;
+    let last;
+    while(Date.now()<end){try{const value=await test();if(value)return value;}catch(e){last=e;}await sleep(200);}
+    throw Error("Timed out: "+label+(last?" ("+last.message+")":""));
+}
+function start(executable,args,env=process.env){
+    const child=spawn(executable,args,{stdio:["ignore","pipe","pipe"],windowsHide:true,env});
+    let output="";
+    child.stdout.on("data",d=>output+=d);child.stderr.on("data",d=>output+=d);
+    child.on("error",e=>output+=e.message);
+    children.push({child,get output(){return output;}});
+    return child;
+}
+async function freePort(){
+    const server=createServer();
+    await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});
+    const port=server.address().port;
+    await new Promise(resolve=>server.close(resolve));
+    return port;
+}
+function browserPath(){
+    const e=process.env;
+    const candidates=[e.AOSMM_TEST_BROWSER,
+        ...(process.platform==="win32"?[
+            join(e["ProgramFiles(x86)"]||"C:\\Program Files (x86)","Microsoft","Edge","Application","msedge.exe"),
+            join(e.ProgramFiles||"C:\\Program Files","Microsoft","Edge","Application","msedge.exe"),
+            join(e.ProgramFiles||"C:\\Program Files","Google","Chrome","Application","chrome.exe"),
+            join(e.LOCALAPPDATA||"C:\\Users\\Default","Google","Chrome","Application","chrome.exe")
+        ]:process.platform==="darwin"?["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome","/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]:["/usr/bin/chromium","/usr/bin/chromium-browser","/usr/bin/google-chrome","/usr/bin/microsoft-edge"])];
+    const browser=candidates.find(path=>path&&existsSync(path));
+    if(!browser)throw Error("No Chromium, Chrome or Edge executable found. Set AOSMM_TEST_BROWSER to its full path.");
+    return browser;
+}
+let id=0;
+const pending=new Map();
+const errors=[];
+function command(method,params={}){
+    return new Promise((resolve,reject)=>{
+        const call=++id;
+        const timer=setTimeout(()=>{pending.delete(call);reject(Error("CDP timeout: "+method));},20000);
+        pending.set(call,{resolve,reject,timer});
+        ws.send(JSON.stringify({id:call,method,params}));
+    });
+}
+async function evaluate(expression){
+    const response=await command("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});
+    if(response.exceptionDetails)throw Error(response.exceptionDetails.exception?.description||response.exceptionDetails.text||"Browser evaluation failed");
+    return response.result.value;
+}
+async function visit(path){
+    await command("Page.navigate",{url:origin+path});
+    await until(()=>evaluate("location.pathname === "+JSON.stringify(path.split("?")[0])+" && document.readyState === 'complete'"),"load "+path);
+}
+async function has(text,timeout=30000){
+    await until(()=>evaluate("document.body.innerText.includes("+JSON.stringify(text)+")"),"visible "+text,timeout);
+}
+async function click(label){
+    await until(()=>evaluate(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>!b.disabled&&b.getClientRects().length&&b.textContent.trim().toLowerCase()===${JSON.stringify(label.toLowerCase())});if(!b)return false;b.click();return true;})()`),"button "+label);
+}
+async function check(name,fn){try{await fn();console.log("PASS",name);}catch(e){failures.push(name+": "+e.message);console.error("FAIL",name,e.message);}}
+let origin;
+try{
+    const port=await freePort();
+    origin="http://127.0.0.1:"+port;
+    const token=randomUUID();
+    start(process.execPath,["node_modules/vite/bin/vite.js","--host","127.0.0.1","--port",String(port),"--strictPort","--mode","integration-test"],{...process.env,VITE_AOSMM_TEST_TOKEN:token});
+    await until(async()=>{const response=await fetch(origin+"/tests/integration.html");return response.ok;},"isolated Vite server");
+    const args=["--headless=new","--disable-gpu","--disable-dev-shm-usage","--no-first-run","--no-default-browser-check","--disable-background-networking","--remote-debugging-port=0","--user-data-dir="+profile,"--window-size=1440,1000","about:blank"];
+    if(process.platform==="linux")args.unshift("--no-sandbox");
+    start(browserPath(),args);
+    const active=join(profile,"DevToolsActivePort");
+    await until(()=>existsSync(active),"browser DevTools port");
+    const debugPort=Number(readFileSync(active,"utf8").split(/\r?\n/)[0]);
+    const tabs=await until(async()=>{const r=await fetch("http://127.0.0.1:"+debugPort+"/json/list");const t=await r.json();return t.find(x=>x.type==="page");},"browser target");
+    ws=new WebSocket(tabs.webSocketDebuggerUrl);
+    await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
+    ws.addEventListener("message",event=>{
+        const message=JSON.parse(event.data);
+        const p=pending.get(message.id);
+        if(p){clearTimeout(p.timer);pending.delete(message.id);message.error?p.reject(Error(message.error.message)):p.resolve(message.result);}
+        if(message.method==="Runtime.exceptionThrown")errors.push(message.params.exceptionDetails.exception?.description||message.params.exceptionDetails.text);
+    });
+    await command("Runtime.enable");await command("Page.enable");
+    await visit("/tests/integration.html?token="+token);
+    const tests=await until(()=>evaluate("window.__AOSMM_TEST_RESULTS__"),"IndexedDB and workflow checks",90000);
+    for(const result of tests.results){console.log(result.ok?"PASS":"FAIL",result.name);if(!result.ok)failures.push(result.name+": "+result.error);}
+    assert(tests.results.length===8,"Incomplete repository test run");
+    assert(tests.results.every(r=>r.ok),"Repository checks failed");
+    const fixture=tests.fixture;
+    await check("Dashboard shows persisted counts, title, configured handle and no sample data",async()=>{
+        await visit("/dashboard");await has("Saved browser records");await has("Saved scheduled records");await has("@integration-fb");
+        assert(!await evaluate("document.body.innerText.includes('Sample data')"),"Mock dashboard still visible");
+    });
+    await check("Calendar route loads saved calendar events",async()=>{
+        await visit("/calendar?date="+fixture.scheduledDate);await until(()=>evaluate("!!document.querySelector('.fc-event')"),"calendar event");await has("Integration draft");
+    });
+    await check("Manage Posts links honor exact post ID and status",async()=>{
+        await visit("/manage-posts?postId="+encodeURIComponent(fixture.scheduledId));await has("Showing the selected saved record.");await has("Integration draft");
+        assert(!await evaluate("document.body.innerText.includes('Batch pending')"),"ID link not filtered");
+        await visit("/manage-posts?status=draft");await has("Dashboard draft record");
+        assert(!await evaluate("document.querySelector('tbody').innerText.includes('Integration draft')"),"Status link not filtered");
+    });
+    await check("Approval Center actual confirm persists a manual decision",async()=>{
+        await visit("/approval-center?postId="+encodeURIComponent(fixture.pendingId));await has("Batch pending");await click("approve");await has("Confirm approve");await click("Confirm");await has("Post changes saved locally.");
+        await visit("/manage-posts?postId="+encodeURIComponent(fixture.pendingId));await has("Scheduled");
+        const status=await evaluate(`(async()=>{const r=await import('/src/utils/postDatabase.js');return (await r.readPosts()).find(p=>p.id===${JSON.stringify(fixture.pendingId)}).status})()`);
+        assert(status==="scheduled","Approval was not persisted");
+    });
+    await check("Media Library deep link displays saved renamed file",async()=>{
+        await visit("/media-library?mediaId="+encodeURIComponent(fixture.mediaId));await has("Renamed integration flyer");await has("Showing the selected media record.");
+        await click("Delete");await has("Files referenced by saved posts will be skipped.");
+        await until(()=>evaluate(`(()=>{const b=[...document.querySelectorAll('[role="dialog"] button')].find(b=>!b.disabled&&b.textContent.trim()==="Delete");if(!b)return false;b.click();return true;})()`),"confirm media deletion");
+        await has("0 removed; 1 protected by saved posts.");
+    });
+    await check("Create Content saves and submits through the actual wizard",async()=>{
+        await visit("/create-content");await has("Local drafts and approval requests");
+        await until(()=>evaluate(`(()=>{const input=document.querySelector('input[name="title"]');if(!input)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Wizard UI integration draft');input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`),"title field");
+        await click("Save as Draft");await has("Draft saved locally.");
+        const savedDraft=await evaluate(`(async()=>{const r=await import('/src/utils/postDatabase.js');return (await r.readPosts()).find(p=>p.values.title==='Wizard UI integration draft')?.status})()`);
+        assert(savedDraft==="draft","UI draft not persisted");
+        await click("Next Step");
+        await until(()=>evaluate(`(()=>{const b=document.querySelector('input[aria-label="Select Facebook"]');if(!b||b.disabled||!b.getClientRects().length)return false;b.click();return true;})()`),"select Facebook");
+        await click("Next Step");
+        await until(()=>evaluate(`(()=>{const b=document.querySelector('input[aria-label="Publish After Approval"]');if(!b||!b.getClientRects().length)return false;b.click();return true;})()`),"after approval schedule");
+        await click("Review & Submit");await click("Submit for Approval");await has("Submitted for approval locally.");
+        await visit("/approval-center");await has("Wizard UI integration draft");
+    });
+    await check("Analytics renders real records and reporting controls",async()=>{
+        await visit("/analytics");await has("Content CSV");await has("Recorded approval decisions");await has("Performance rankings are unavailable");
+    });
+    await check("Settings deep link opens Social Accounts and saved handle",async()=>{
+        await visit("/settings?tab=social-accounts");await has("Save public account identifiers");await until(()=>evaluate("[...document.querySelectorAll('input')].some(i=>i.value==='@integration-fb')"),"saved handle");
+    });
+    await check("Global search opens the exact saved post",async()=>{
+        await visit("/dashboard");await has("Saved browser records");
+        await until(()=>evaluate(`(()=>{const i=document.querySelector('input[aria-label="Search pages, posts and media"]');if(!i)return false;i.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'Batch pending');i.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`),"global search field");
+        await until(()=>evaluate(`(()=>{const option=[...document.querySelectorAll('[role="option"]')].find(e=>e.textContent.trim()==="Batch pending");if(!option)return false;option.click();return true;})()`),"global search result");
+        await until(()=>evaluate("location.search.includes("+JSON.stringify(fixture.pendingId)+")"),"exact post link");
+        await has("Showing the selected saved record.");
+    });
+    await check("Cross-document commit refreshes another open app view",async()=>{
+        const id=await evaluate(`(async()=>{const m=await import('/src/stores/usePostStore.js');const s=m.default.getState();await s.load();const prior=s.posts.find(p=>p.values.title==='After approval only');return (await s.save({...prior.values,title:'Cross document pending'},'pendingApproval')).id})()`);
+        await evaluate(`(()=>{const frame=document.createElement('iframe');frame.id='step14-peer';frame.src='/manage-posts?postId='+encodeURIComponent(${JSON.stringify(id)});frame.style.width='800px';frame.style.height='600px';document.body.append(frame);return true;})()`);
+        await until(()=>evaluate("document.querySelector('#step14-peer')?.contentDocument?.querySelector('tbody')?.innerText.includes('Pending approval')"),"peer pending record");
+        await evaluate(`(async()=>{const m=await import('/src/stores/usePostStore.js');const s=m.default.getState();await s.load();await s.mutate([m.default.getState().posts.find(p=>p.id===${JSON.stringify(id)})],'approve');return true})()`);
+        await until(()=>evaluate("document.querySelector('#step14-peer')?.contentDocument?.querySelector('tbody')?.innerText.includes('Approved')"),"peer updated approval");
+        await evaluate("document.querySelector('#step14-peer').remove();true");
+    });
+    await check("Desktop and mobile app mount without page-level horizontal overflow",async()=>{
+        await command("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
+        for(const path of ["/dashboard","/create-content","/calendar","/media-library","/manage-posts","/approval-center","/analytics","/settings"]){
+            await visit(path);await until(()=>evaluate("!!document.querySelector('main') && document.querySelector('main').innerText.length>10"),"mobile "+path);
+            await sleep(300);
+            const dimensions=await evaluate("({viewport:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})");
+            assert(dimensions.scroll<=dimensions.viewport+4,"Horizontal overflow "+path+" "+JSON.stringify(dimensions));
+        }
+        await command("Emulation.clearDeviceMetricsOverride");
+    });
+    if(errors.length)failures.push("Uncaught browser errors: "+errors.join("\n"));
+}catch(error){failures.push(error.stack||error.message);}
+finally{
+    try{if(ws?.readyState===WebSocket.OPEN){ws.send(JSON.stringify({id:++id,method:"Browser.close"}));await sleep(300);}ws?.close();}catch{}
+    for(const {child} of children.reverse()){try{child.kill();}catch{}}
+    await sleep(500);
+    try{rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}catch(e){console.warn("Temporary test profile cleanup:",e.message);}
+}
+if(failures.length){console.error("\nFAILED TESTS\n"+failures.join("\n"));for(const item of children)console.error(item.output.slice(-4000));process.exitCode=1;}
+else console.log("\nAll Step 14 browser and workflow checks passed (disposable test profile).");

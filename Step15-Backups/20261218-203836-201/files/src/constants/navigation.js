@@ -1,0 +1,53 @@
+/**
+ * AOSMM Navigation Configuration
+ *
+ * Defines the eight official sidebar navigation items.
+ * This configuration is shared by the sidebar and router.
+ */
+
+import {
+    LayoutDashboard,
+    SquarePlus,
+    CalendarDays,
+    Image,
+    Layers,
+    Settings,
+    ClipboardCheck,
+    ChartNoAxesCombined,
+} from "lucide-react";
+
+// Official application navigation
+export const navigationItems = [
+    {
+        title: "Dashboard",
+        path: "/dashboard",
+        icon: LayoutDashboard,
+    },
+    {
+        title: "Create Content",
+        path: "/create-content",
+        icon: SquarePlus,
+    },
+    {
+        title: "Calendar",
+        path: "/calendar",
+        icon: CalendarDays,
+    },
+    {
+        title: "Media Library",
+        path: "/media-library",
+        icon: Image,
+    },
+    {
+        title: "Manage Posts",
+        path: "/manage-posts",
+        icon: Layers,
+    },
+    { title: "Approval Center", path: "/approval-center", icon: ClipboardCheck },
+    { title: "Analytics & Reporting", path: "/analytics", icon: ChartNoAxesCombined },
+    {
+        title: "Settings",
+        path: "/settings",
+        icon: Settings,
+    },
+];

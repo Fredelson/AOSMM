@@ -1,0 +1,277 @@
+{
+  "step": 15,
+  "project": "C:\\Users\\AlphaOmega\\Desktop\\AOSMM\\frontend",
+  "createdAt": "2026-12-18T20:38:36.7474258+04:00",
+  "entries": [
+    {
+      "path": ".gitignore",
+      "existed": true,
+      "beforeSha256": "fe718e7babb14f3cbad2d97f08889b9ce5215ed3fe0e43b2b8cfbfb3b9b844e8",
+      "afterSha256": "81652c5bdb55a4c28326ebd54294344816f29358ef3db305239137c844730acb"
+    },
+    {
+      "path": "src/components/calendar/CalendarEventCard.jsx",
+      "existed": true,
+      "beforeSha256": "9bd596e0efc6027643990cfd0cfc49bb3a6ec765d721af846681cc115feb6310",
+      "afterSha256": "0543a8a387745ff7181127289647697519615babfacee25c090d9d75951b780e"
+    },
+    {
+      "path": "src/components/calendar/CalendarFilterControls.jsx",
+      "existed": true,
+      "beforeSha256": "8b8a16b032da744dde45e8df827d193ea9430adef446281cfd6703c0e42c8cc2",
+      "afterSha256": "46e755717369e3d6953123921d1451475ae6bd89dfcc6ea05a1207e80a237184"
+    },
+    {
+      "path": "src/components/calendar/CalendarPostDetailsDialog.jsx",
+      "existed": true,
+      "beforeSha256": "f361f051e37bf6f457e9d576e44de36ee57242fa6a8bc97aa546efe61b907883",
+      "afterSha256": "f0bd35cca62b69abda709d0b9b4b5b20e03c6bb88dcd7f32c55f553ed72a5ef4"
+    },
+    {
+      "path": "src/components/common/BatchPlanningDialog.jsx",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "5e4d7467405a1f51335f9ff21bc808fabd8a3ab26bd9859c3edf4c31b7837768"
+    },
+    {
+      "path": "src/components/common/SocialPlatformIcon.jsx",
+      "existed": true,
+      "beforeSha256": "2622cd03c7b05b1ab748d688a868779af6ddae8e84d8e8f4e34ac9ce8d96f576",
+      "afterSha256": "cc1efb839d98ba57babbe21cf36fefc301a0aa94d876e62613920ff92ee0a816"
+    },
+    {
+      "path": "src/components/create-content/ContentEditor.jsx",
+      "existed": true,
+      "beforeSha256": "a034b650eb16bb4a8657ed6e6b691c970dfea37739fbe4f6b044ce44e3cba167",
+      "afterSha256": "633d1addd4a4a9c52bad730555b663b703ba1806e374146b5e885c413ad2a961"
+    },
+    {
+      "path": "src/components/create-content/ContentPreview.jsx",
+      "existed": true,
+      "beforeSha256": "3e8cc0f32ae4e49b8e95269f74c8c7c42079843c4988067ea4342d62182e1808",
+      "afterSha256": "a41e5c546042b63bb095488977f2a56bbff5b3449a9c8f4dbd081e005e24daaf"
+    },
+    {
+      "path": "src/components/create-content/MediaPreflight.jsx",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "2d4579edb50dc4bf0a0bc1e4453ad3f6aba1b0438d4b086e0d8e47ee9f80cf74"
+    },
+    {
+      "path": "src/components/create-content/PlanningFields.jsx",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "ba444701fda443ffe4043d2805e3358539356531dee93af4afce8f5589463b47"
+    },
+    {
+      "path": "src/components/create-content/PlatformSelection.jsx",
+      "existed": true,
+      "beforeSha256": "a3f64195021e865fcdb819601ed73c26b9a6b3468a3c42ec801f4ad57a32cf97",
+      "afterSha256": "aa4b3a7f7eb04df1e29b199789778603027cee5b09e7fc947c24dd0a799de3bc"
+    },
+    {
+      "path": "src/components/create-content/PostReviewDialog.jsx",
+      "existed": true,
+      "beforeSha256": "03ad1bbee958e656c6d4515e481f64a5c159ac3d2c481fb44635d7d562c4eb1e",
+      "afterSha256": "1a38959f956d6dce778adb4dc073be1869e7e4f7ad22417b0826a0dc1a966af5"
+    },
+    {
+      "path": "src/components/create-content/ScheduleContent.jsx",
+      "existed": true,
+      "beforeSha256": "327509cb234e003ca0c269780fa8c679ea7b0f8bacfdc1d4a3465d3df34be113",
+      "afterSha256": "00900b63e9215db7c0d00b1408b8a5bd46632da492e24b9a805ee1fa1f0a71b1"
+    },
+    {
+      "path": "src/components/create-content/TemplateLibrary.jsx",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "ee98c977ec4cb844b43c27d118504f71d305200b482bbcc7c0cba82d4614709e"
+    },
+    {
+      "path": "src/components/dashboard/PublishingTimeline.jsx",
+      "existed": true,
+      "beforeSha256": "0312b3f1e4b08bcb52025e132a8768f8c56f187652b2dba6e1b5df4c86a72fc1",
+      "afterSha256": "08cbfb5ff7196c883c69564d2802c68a98c045ad7841b0b9421035d2e90c2ba0"
+    },
+    {
+      "path": "src/constants/contentForm.js",
+      "existed": true,
+      "beforeSha256": "2ce41fb8635b96291099a5c2e440df6b0a6279e8dbe1d4ebde953c0f69520a8c",
+      "afterSha256": "b38091ad0ffcbcc4c610e1dad7a4b09abf1609e7350ae7d57a852d8937cfd479"
+    },
+    {
+      "path": "src/constants/dashboard.js",
+      "existed": true,
+      "beforeSha256": "5ee99cd5b24644259f172c205359ee52a9f212d63b0592d177310eaf586b5fd4",
+      "afterSha256": "4984588ecebd0900e4e92aa3d8cae957dda4c0dcf089d67c80370bccf6a47e15"
+    },
+    {
+      "path": "src/constants/navigation.js",
+      "existed": true,
+      "beforeSha256": "cf62fd05a467154c54d11f36b5c8bb0882b125088e0a0aa80a10017dd542fefb",
+      "afterSha256": "772f2a85417a9f234f48da84483a7320c26adcd2ef455ee28fe642de3637f2a5"
+    },
+    {
+      "path": "src/constants/platforms.js",
+      "existed": true,
+      "beforeSha256": "cd37e78675ac85b6a9ab9c0171b1ed0dd7ad60986b83bdbdda1e6f728bc21fef",
+      "afterSha256": "0054a46f1f7a3f77cb5d716d076dc89877a66f8796ab57db23d26367c579f6b7"
+    },
+    {
+      "path": "src/layouts/Header.jsx",
+      "existed": true,
+      "beforeSha256": "2ce3abf6ad5072b61b93365bd20f8c2546034c7002b30aacb5531344fb72c3aa",
+      "afterSha256": "dd44a279612470267144e40a226ef13fe60cc9e5c70b2886cdede2c85ed94315"
+    },
+    {
+      "path": "src/pages/analytics/AnalyticsPage.jsx",
+      "existed": true,
+      "beforeSha256": "11f949da351fca8a2f240acf88ff82e36f4d0e240d8f528e26c228a301a31429",
+      "afterSha256": "599fe224ab05377f365e08b8abb95e997a2a359c53b42c7c6df9a876cd84b479"
+    },
+    {
+      "path": "src/pages/analytics/SocialEngagement.jsx",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "377e1f33447f544844ec7adcb498eb341ea034d63ef9cb70b3495279fc9b818f"
+    },
+    {
+      "path": "src/pages/create-content/CreateContentPage.jsx",
+      "existed": true,
+      "beforeSha256": "9dd331d9e521aa2b5193dbedc6861a922c8f652d02fa163dfa89bb97d6724fd8",
+      "afterSha256": "1c34752d2d4e395a3055faccb155e6edb71e3d706aa57de5f4baf60dc7be4b98"
+    },
+    {
+      "path": "src/pages/manage-posts/ManagePostsPage.jsx",
+      "existed": true,
+      "beforeSha256": "7bae8c3244e6e6b92f69d0608e3921738370e5044d8f18870664cebd44a51504",
+      "afterSha256": "c51f1268cb0cdadddd52c5bddfabac1995562446922be5eccc19e776c4763b0a"
+    },
+    {
+      "path": "src/pages/planning/CampaignsPage.jsx",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "6f6be936456ed280a0192c14b7c4d8b4e7c9d73efb9cb0451ed0f884343d2946"
+    },
+    {
+      "path": "src/pages/planning/PublishingQueuePage.jsx",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "2cd7e1e4213b6e1b02681349d755e6e4baeb6bdda58a153c0463adbc68289bcb"
+    },
+    {
+      "path": "src/pages/settings/SettingsPage.jsx",
+      "existed": true,
+      "beforeSha256": "faa7e307404186268b312634ff8ec642128dda450f29479b7d08f2efc8379ac3",
+      "afterSha256": "6835992302e19a4dd67e5d395da39da77d921d8cf692a4e6c6536542de8dd705"
+    },
+    {
+      "path": "src/routes/AppRoutes.jsx",
+      "existed": true,
+      "beforeSha256": "ef6309f694c628a59cf6082a6cd592c896f2bf475eb80c04f71ac321c30f0011",
+      "afterSha256": "f897004471f1fd70fb2aeb9fe56fe1f6b6de75b325d19c64cbf40e2245961e0a"
+    },
+    {
+      "path": "src/schemas/createContentSchema.js",
+      "existed": true,
+      "beforeSha256": "7a8355d9349adf1d0a6707106f2751da1d3bc103eb86926369acb641f0fdc3d3",
+      "afterSha256": "92d3e5bc336d4f014da1cfad020511133c24fb4e1191b82fb702511803274583"
+    },
+    {
+      "path": "src/stores/usePostStore.js",
+      "existed": true,
+      "beforeSha256": "da9b456e3611ddf5fee8ba6b02ff4d11d5586d49c315c4ecd558889b0325404d",
+      "afterSha256": "ea6f6e1b4ae8c7d06c0c579bb3c067391b8806a4b4f5d09fbe5b4136242cf268"
+    },
+    {
+      "path": "src/theme/colors.js",
+      "existed": true,
+      "beforeSha256": "28f2ac383ebd4e9c3037699669b6aeb356c1dd3f9eaaf2dd347bfad6c2d3d3bb",
+      "afterSha256": "f14a387e592ea5273c1947312193895f8d84ddc9b437a3db1088326f91b7b959"
+    },
+    {
+      "path": "src/utils/accountConfiguration.js",
+      "existed": true,
+      "beforeSha256": "3b08405f53b0208da1205b7697b4656cd13c9c0abc7e9db7df1675cc12d42c7a",
+      "afterSha256": "aa5c9326f32d5487cf391635aff9a78de2a87e1f0ae10a8b1ba11fa6089fbcea"
+    },
+    {
+      "path": "src/utils/analytics.js",
+      "existed": true,
+      "beforeSha256": "e7399e8d6122dbdc1cf78048c90bbf182fc2a030c191770ae0b132f2cb334453",
+      "afterSha256": "74180513d1a27c4d81b507ce2e4efe55f1ef947f8d9a19b6854b68360b5f1552"
+    },
+    {
+      "path": "src/utils/calendarFilters.js",
+      "existed": true,
+      "beforeSha256": "d1ee52ee2383b62309a8cf774cba5f99b3e19672a5d40157036341baefbc65b5",
+      "afterSha256": "19f4807affe47011b7e346a7c7be74f2358e30c3f86ed6cc093b48d2890a34ff"
+    },
+    {
+      "path": "src/utils/calendarStatistics.js",
+      "existed": true,
+      "beforeSha256": "3e5198cc598502847002493e17bb5b4a2f98eb6267a4f5af6ac2c2b1c882778e",
+      "afterSha256": "8e9f284a52b385f1df3f739b15ffa4ba3db0380d47cbd503cf9d5c0e96cea002"
+    },
+    {
+      "path": "src/utils/planning.js",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "80b74597bb04c4f20326ee41797b75dcd34782997b68cef18000771d5a9477c4"
+    },
+    {
+      "path": "src/utils/planningLibrary.js",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "b50faad368e32c6a2059ac5cbe0912111cf06f12ad40fa17ba68ac3fd3869b53"
+    },
+    {
+      "path": "src/utils/platformUtils.js",
+      "existed": true,
+      "beforeSha256": "3283bd989e7b9160fe5ef64f2f7f89b69d96010be64b29e1a10396ee33d4b7cc",
+      "afterSha256": "8181b18aa6771c0f8941764b76409f9b68d259d619b38a15128ae6a9e1f7209a"
+    },
+    {
+      "path": "src/utils/postDatabase.js",
+      "existed": true,
+      "beforeSha256": "7a7b5e11283576502baf4c320edffe9748783c9dd719ea1870bf5f5543ffd53d",
+      "afterSha256": "159ad686c8750be56d48dc06d68e321269fdfe98867411cf27e9252e5fe81683"
+    },
+    {
+      "path": "src/utils/postWorkflow.js",
+      "existed": true,
+      "beforeSha256": "7be5ae4d4c73464c2cd5314a0567dea05c3c91d07ee3b4e1d15fe82e8b404bc1",
+      "afterSha256": "73b5d568322ffd4e3553018e28a15c2b2a5a7ae69d439b5e253b26af187405be"
+    },
+    {
+      "path": "src/utils/scheduleUtils.js",
+      "existed": true,
+      "beforeSha256": "dfe7d16bbbf84f52c39dfe1796d60f272451341c7c83d1aa94840e1d105a9765",
+      "afterSha256": "51e5a03af82df94d3b873b93f6b01a849fa2a0a7ae3abf402b4a8c560a976d55"
+    },
+    {
+      "path": "src/utils/settingsStorage.js",
+      "existed": true,
+      "beforeSha256": "e49ab1882e26eca4c5ed9c6ea63e5b058a408f2f8bffe7a84a738e81ddd43868",
+      "afterSha256": "d7d13b563e3a0d3790a967d08a8b4389c57853247d2e7733a64f7aefcbeaacf3"
+    },
+    {
+      "path": "src/utils/socialInsights.js",
+      "existed": false,
+      "beforeSha256": null,
+      "afterSha256": "fdbc13250147d26953a03da0404724987d49199bfa722cba73a8f6df05c3b710"
+    },
+    {
+      "path": "tests/integration.js",
+      "existed": true,
+      "beforeSha256": "8f8b56ce7393ef6aebdb6832ad8626bb75fe6a8573028580651a44e45b297a32",
+      "afterSha256": "f9e58b3082673119c48470dd306ba2db35bdda8964b435461165ae526045d603"
+    },
+    {
+      "path": "tests/run-integration.mjs",
+      "existed": true,
+      "beforeSha256": "9c74d5e45ecb2cbc7e256add3eb809c8ad98adbce4adf59340fbf791a6dc515a",
+      "afterSha256": "a2417164233c46f3450f0ed63161a8d0e437924f867aba16581302785d39b5af"
+    }
+  ]
+}

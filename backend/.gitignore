@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+!.env.test.example
+logs/
+*.log
+coverage/
+dist/
+.tmp/
+data/
+uploads/
+backups/
+*.pem
+*.key

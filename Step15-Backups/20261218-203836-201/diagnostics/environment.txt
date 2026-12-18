@@ -1,0 +1,5 @@
+Node: v24.16.0
+npm: 11.13.0
+PowerShell: 7.6.11
+Project: C:\Users\AlphaOmega\Desktop\AOSMM\frontend
+Date: 2026-12-18T20:38:38.5523761+04:00
