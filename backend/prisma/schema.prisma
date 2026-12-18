@@ -9,7 +9,7 @@ datasource db {
   provider = "sqlserver"
 }
 
-// Authentication is NOT implemented yet. No users or passwords are seeded.
+// Accounts are provisioned explicitly; no passwords are seeded.
 model Role {
   id          String     @id @db.NVarChar(32)
   description String     @db.NVarChar(200)
@@ -22,6 +22,10 @@ model User {
   displayName  String        @db.NVarChar(120)
   passwordHash String        @db.NVarChar(255)
   enabled      Boolean       @default(false)
+  failedLoginCount Int @default(0)
+  lockedUntil DateTime?
+  mustChangePassword Boolean @default(false)
+  lastLoginAt DateTime?
   createdAt    DateTime      @default(dbgenerated("SYSUTCDATETIME()"))
   updatedAt    DateTime      @updatedAt
   roles        UserRole[]
@@ -49,6 +53,8 @@ model RefreshSession {
   revokedAt DateTime?
   createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
   user User @relation(fields:[userId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  rotatedTokens RotatedRefreshToken[]
+  lastUsedAt DateTime?
   @@index([userId,expiresAt])
 }
 
@@ -254,4 +260,13 @@ model AuditEvent {
   createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
   actor User? @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
   @@index([entityType,entityId,createdAt])
+}
+
+// A spent token is retained until the session expires to detect replay.
+model RotatedRefreshToken {
+  tokenHash String @id @db.NVarChar(128)
+  sessionId String @db.NVarChar(36)
+  usedAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  session RefreshSession @relation(fields:[sessionId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@index([sessionId])
 }

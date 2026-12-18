@@ -28,3 +28,14 @@ test('SQL Server schema and Prisma 7.10.1 migration engine use the correct respe
     assert.match(schema,/datasource db\s*\{\s*provider\s*=\s*"sqlserver"/);
     assert.match(lock,/^provider\s*=\s*"mssql"$/m);
 });
+
+test('Step 18 migration is additive; runtime cannot alter audit, approval or publication records',()=>{
+    const migration2=readFileSync(new URL('../prisma/migrations/20261218_000002_authentication/migration.sql',import.meta.url),'utf8');
+    const grants=readFileSync(new URL('../prisma/step18-permissions.sql',import.meta.url),'utf8');
+    assert.doesNotMatch(migration2,/DROP (?:TABLE|DATABASE|COLUMN)|TRUNCATE TABLE|DELETE FROM|UPDATE \[dbo\]/i);
+    assert.match(migration2,/CREATE TABLE \[dbo\].\[RotatedRefreshToken\]/);
+    assert.match(grants,/DENY INSERT, UPDATE, DELETE ON OBJECT::dbo.\[PublicationJob\]/);
+    assert.match(grants,/DENY UPDATE, DELETE ON OBJECT::dbo.\[AuditEvent\]/);
+    assert.match(grants,/DENY UPDATE, DELETE ON OBJECT::dbo.\[ApprovalDecision\]/);
+    assert.doesNotMatch(grants,/GRANT .* ON OBJECT::dbo.\[PublicationJob\]/i);
+});

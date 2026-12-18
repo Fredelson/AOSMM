@@ -1,4 +1,9 @@
 /** All eight existing frontend routes; no standalone AI studio or placeholder routes. */
+import { useEffect } from "react";
+import { Box,CircularProgress } from "@mui/material";
+import { initializeSession,useSession,isAdmin,checkSession } from "../auth/session";
+import LoginPage from "../pages/auth/LoginPage";
+import { UsersPage,ActivityPage,SessionsPage,DatabaseReviewsPage } from "../pages/auth/AccountPages";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import MainLayout from "../layouts/MainLayout";
 import DashboardPage from "../pages/dashboard/DashboardPage";
@@ -17,6 +22,18 @@ function RoutedPage({ Page, ...props }) {
     return <Page key={location.key} {...props}/>;
 }
 export default function AppRoutes() {
+    const session=useSession(s=>s);
+    useEffect(()=>{
+        void initializeSession();
+        const timer=setInterval(()=>void checkSession(),60_000);
+        window.addEventListener("focus",checkSession);
+        return ()=>{clearInterval(timer);window.removeEventListener("focus",checkSession);};
+    },[]);
+    if(session.status==="checking")return <Box sx={{minHeight:"100dvh",display:"grid",placeItems:"center"}}><CircularProgress/></Box>;
+    if(session.status!=="signedIn")return <LoginPage/>;
+    if(session.user.mustChangePassword)return <LoginPage changeRequired/>;
+    const admin=isAdmin(session.user);
+    const adminPage=page=>admin?page:<Navigate to="/dashboard" replace/>;
     return <Routes>
         <Route element={<MainLayout/>}>
             <Route index element={<Navigate to="/dashboard" replace/>}/>
@@ -25,11 +42,15 @@ export default function AppRoutes() {
             <Route path="/calendar" element={<RoutedPage Page={CalendarPage}/> }/>
             <Route path="/media-library" element={<RoutedPage Page={MediaLibraryPage}/>}/>
             <Route path="/manage-posts" element={<RoutedPage Page={ManagePostsPage}/>}/>
-            <Route path="/approval-center" element={<RoutedPage Page={ManagePostsPage} approvalOnly/>}/>
+            <Route path="/approval-center" element={adminPage(<RoutedPage Page={ManagePostsPage} approvalOnly/>)}/>
             <Route path="/campaigns" element={<CampaignsPage/>}/>
-            <Route path="/publishing-queue" element={<PublishingQueuePage/>}/>
+            <Route path="/publishing-queue" element={adminPage(<PublishingQueuePage/>)}/>
             <Route path="/analytics" element={<AnalyticsPage/>}/>
-            <Route path="/settings" element={<RoutedPage Page={SettingsPage}/>}/>
+            <Route path="/settings" element={adminPage(<RoutedPage Page={SettingsPage}/>)}/>
+            <Route path="/database-reviews" element={adminPage(<DatabaseReviewsPage/>)}/>
+            <Route path="/users" element={adminPage(<UsersPage/>)}/>
+            <Route path="/audit" element={adminPage(<ActivityPage/>)}/>
+            <Route path="/sessions" element={<SessionsPage/>}/>
             <Route path="*" element={<Navigate to="/dashboard" replace/>}/>
         </Route>
     </Routes>;

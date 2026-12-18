@@ -18,6 +18,7 @@ import {
 import { Search, FileText, Image as ImageIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
+import { useSession,isAdmin,adminPaths } from "../../auth/session";
 import usePostStore from "../../stores/usePostStore";
 import useMediaLibraryStore from "../../stores/useMediaLibraryStore";
 import { navigationItems } from "../../constants/navigation";
@@ -26,10 +27,11 @@ function GlobalSearch() {
     // React Router navigation function
     const navigate = useNavigate();
 
+    const user=useSession(s=>s.user);
     const posts = usePostStore(s => s.posts);
     const records = useMediaLibraryStore(s => s.records);
     const options = [
-        ...navigationItems.map(item => ({...item,group:"Pages"})),
+        ...navigationItems.filter(item=>isAdmin(user)||!adminPaths.has(item.path)).map(item => ({...item,group:"Pages"})),
         ...posts.map(p=>({title:p.values?.title || "Untitled draft",path:"/manage-posts?postId="+encodeURIComponent(p.id),icon:FileText,group:"Saved posts"})),
         ...records.map(r=>({title:r.displayName || r.name,path:"/media-library?mediaId="+encodeURIComponent(r.id),icon:ImageIcon,group:"Saved media"})),
     ];

@@ -8,9 +8,10 @@ import { createLogger } from "./utils/logger.js";
 import { requestContext } from "./http/request-context.js";
 import { localAccess } from "./http/local-access.js";
 import { success,failure,errorHandler } from "./http/responses.js";
+import { authRoutes } from "./modules/auth/routes.js";
 import { systemRoutes } from "./modules/system/routes.js";
 
-export function createApp({config=readConfig(),logger=createLogger(config.logLevel),databaseStatus=async()=> "not_configured"}={}) {
+export function createApp({config=readConfig(),logger=createLogger(config.logLevel),databaseStatus=async()=> "not_configured",auth=null}={}) {
     const app = express();
     app.disable("x-powered-by");
     app.set("trust proxy",false);
@@ -23,7 +24,7 @@ export function createApp({config=readConfig(),logger=createLogger(config.logLev
     app.use(helmet({strictTransportSecurity:false,contentSecurityPolicy:{
         directives:{"default-src":["'none'"],"frame-ancestors":["'none'"],"base-uri":["'none'"],"upgrade-insecure-requests":null}
     }}));
-    app.use(...localAccess(config));
+    app.use(...localAccess(config,Boolean(auth)));
 
     // In-memory, single-process limiter only. No proxy-derived client identity.
     app.use(rateLimit({
@@ -42,7 +43,8 @@ export function createApp({config=readConfig(),logger=createLogger(config.logLev
         res.setHeader("Allow","GET, HEAD, OPTIONS");
         return failure(req,res,405,"METHOD_NOT_ALLOWED","This endpoint is read-only.");
     });
-    app.use(SERVICE.apiPrefix,systemRoutes(databaseStatus));
+    app.use(SERVICE.apiPrefix,systemRoutes(databaseStatus,Boolean(auth)));
+    if(auth)app.use(SERVICE.apiPrefix,authRoutes(auth,config));
 
     // No placeholder mutation endpoints, credential endpoints, or fake successes.
     app.use((req,res)=>failure(req,res,404,"NOT_FOUND","API endpoint not found."));

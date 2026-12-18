@@ -1,11 +1,11 @@
 {
   "name": "aosmm-backend",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
-  "description": "AOSMM Step 17 — SQL Server database foundation",
+  "description": "AOSMM Step 18 — local authentication and user management",
   "type": "module",
   "engines": {
-    "node": ">=24.0.0",
+    "node": ">=24.7.0",
     "npm": ">=10.0.0"
   },
   "scripts": {
@@ -15,13 +15,16 @@
     "build": "node scripts/check-source.mjs",
     "test": "node --test tests/*.test.js",
     "diagnostics": "node scripts/diagnostics.mjs",
-    "verify": "npm run config:check && npm run db:validate && npm run db:generate && npm run lint && npm run build && npm test && npm run diagnostics",
+    "verify": "npm run config:check && npm run db:validate && npm run db:generate && npm run lint && npm run build && npm test && npm run diagnostics && npm run auth:diagnostics",
     "config:check": "node --env-file-if-exists=.env scripts/check-config.mjs",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
-    "db:verify": "node --env-file-if-exists=.env scripts/database-check.mjs"
+    "db:verify": "node --env-file-if-exists=.env scripts/live-auth-check.mjs",
+    "auth:bootstrap": "node --env-file-if-exists=.env scripts/bootstrap-admin.mjs",
+    "auth:live": "node --env-file-if-exists=.env scripts/live-auth-check.mjs",
+    "auth:diagnostics": "node scripts/auth-diagnostics.mjs"
   },
   "dependencies": {
     "@prisma/adapter-mssql": "7.10.1",
@@ -30,6 +33,7 @@
     "express": "5.3.0",
     "express-rate-limit": "8.7.6",
     "helmet": "9.0.0",
+    "jsonwebtoken": "9.0.3",
     "winston": "3.19.0",
     "zod": "4.6.7"
   },

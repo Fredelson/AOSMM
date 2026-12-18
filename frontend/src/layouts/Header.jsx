@@ -43,6 +43,10 @@ import { navigationItems } from "../constants/navigation";
 
 // Centralized page descriptions
 const pageDescriptions = {
+    "/users":"Create and manage staff accounts.",
+    "/audit":"Review account activity and security audit records.",
+    "/sessions":"Manage your active sessions and password.",
+    "/database-reviews":"Review latest SQL content revisions before publishing.",
     "/campaigns":"Organize content by promotional campaign.",
     "/publishing-queue":"Review publishing readiness and local schedule records.",
     "/analytics": "Monitor saved content and recorded approval decisions.",
@@ -98,7 +102,7 @@ function Header({
     // Determine the current page heading
     const pageTitle = isDashboard
         ? "AOSMM Dashboard"
-        : isCalendar ? "Content Calendar" : currentPage?.title || "AOSMM";
+        : isCalendar ? "Content Calendar" : currentPage?.title || (location.pathname==="/database-reviews"?"Database Reviews":"AOSMM");
 
     // Retrieve current page description
     const pageDescription =

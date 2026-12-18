@@ -43,8 +43,8 @@ test("five exact platform IDs, no connected accounts or enabled publishing, X ma
 });
 test("OpenAPI document lists only implemented routes and readiness has 503",async()=>{
     const {body}=await payload("/api/v1/openapi.json");
-    assert.deepEqual(Object.keys(body.paths),["/","/api/v1/health","/api/v1/ready","/api/v1/capabilities","/api/v1/openapi.json"]);
-    assert.ok(body.paths["/api/v1/ready"].get.responses["503"]);
+    assert.deepEqual(Object.keys(body.paths).slice(0,5),["/","/api/v1/health","/api/v1/ready","/api/v1/capabilities","/api/v1/openapi.json"]);
+    assert.ok(body.paths["/api/v1/ready"].get.responses["503"]); assert.ok(body.paths["/api/v1/auth/login"].post); assert.ok(!body.paths["/api/v1/auth/register"]);
 });
 test("health HEAD returns no body and correct status",async()=>{
     const response=await get("/api/v1/health",{method:"HEAD"});assert.equal(response.status,200);assert.equal(await response.text(),"");

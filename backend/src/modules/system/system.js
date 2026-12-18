@@ -13,18 +13,18 @@ export function health() {
     };
 }
 
-export function readiness(database = "not_configured") {
+export function readiness(database = "not_configured",authEnabled=false) {
     return {
         status:"not_ready",
         checks:{
             database,
-            authentication:"not_implemented",
+            authentication:authEnabled?(database==="connected"?"configured":"unavailable"):"not_implemented",
             publishing:"disabled"
         }
     };
 }
 
-export function capabilities() {
+export function capabilities(authEnabled=false) {
     return {
         service:SERVICE.name,
         apiVersion:SERVICE.apiVersion,
@@ -36,7 +36,7 @@ export function capabilities() {
         paidApiUsageEnabled:false,
         dataMigrationEnabled:false,
         liveAnalyticsEnabled:false,
-        currentMode:"database_foundation_read_only",
+        currentMode:authEnabled?"authenticated_local_planning":"database_foundation_read_only",
         platforms:platformCapabilities()
     };
 }

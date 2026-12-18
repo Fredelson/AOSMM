@@ -1,16 +1,11 @@
-# React + Vite
+# AOSMM frontend — Step 18
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + Vite + Material UI, original navy/gold theme. Start backend first, then run npm run dev from frontend. Use http://localhost:5173 (or the configured 127.0.0.1 origin). Both frontend and backend must use the same loopback hostname for the refresh cookie.
 
-Currently, two official plugins are available:
+The installer provisions the first administrator locally. Login is now required; no public registration. The profile menu shows the signed-in user, My Sessions and Sign out. Administrators have User Management, Audit Activity, Settings, Publishing Queue and Approval Center. Staff can create local content, upload media, schedule and submit for review; administration and approval decisions require the server role.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Browser IndexedDB/localStorage names and existing records are retained. They are local planning data, shared in one browser profile; staff account isolation of content and server-side media are future work. Existing locally approved records are historical planning statuses, not authority to publish. New local review decisions require the backend and attach a SQL audit receipt. Real SQL revisions are reviewed separately. No actual social publishing is connected.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+npm run lint — ESLint
+npm run build — production build
+npm run test:integration — disposable Chromium/Chrome/Edge browser regression; test-only auth response interception is confined to the test runner. Set AOSMM_TEST_BROWSER to the browser executable if discovery fails. Actual authentication is tested by backend and local SQL/HTTP tests.

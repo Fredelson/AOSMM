@@ -14,6 +14,7 @@ export default defineConfig({
     plugins: [react()],
 
     // Development server configuration
+    preview: {host: "localhost", port: 5173, strictPort: true},
     server: {
         port: 5173,
         strictPort: true,

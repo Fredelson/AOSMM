@@ -9,13 +9,14 @@ import { scheduleInstant } from "../utils/scheduleUtils";
 import { transition, nextPostTimestamp } from "../utils/postWorkflow";
 import { announce } from "../utils/localSync";
 
+import { authorizeLocalReview } from "../auth/session";
 let queue = Promise.resolve();
 function serialize(operation) {
     const result = queue.then(operation);
     queue = result.catch(() => {});
     return result;
 }
-const usePostStore = create((set) => {
+export const createPostStore = (authorize=authorizeLocalReview) => create((set) => {
     // Reads are serialized with writes, so late loads cannot overwrite new state.
     async function refresh() {
         try {
@@ -37,9 +38,19 @@ const usePostStore = create((set) => {
         // Mutations always use the original record as optimistic concurrency token.
         mutate: (expected, action, values) => serialize(async () => {
             if (!expected.length) throw new Error("Select at least one post.");
+            // Prevalidate all selected records before asking the API for administrator approval.
+            // IndexedDB still checks optimistic concurrency atomically when saving.
+            const review=["approve","reject"].includes(action);
+            let receipts=[];
+            if(review){
+                for(const post of expected)transition(post,action,values);
+                receipts=await authorize(expected,action,values);
+                if(!Array.isArray(receipts)||receipts.length!==expected.length||receipts.some(r=>!r.id||!r.fingerprint))throw Error("Missing administrator decision receipt.");
+            }
             const changed = new Map();
             await mutatePosts(expected, current => {
                 const next = transition(current, action, values);
+                if(review&&next)next.approvalHistory.at(-1).serverReceipt=receipts[expected.findIndex(p=>p.id===current.id)];
                 changed.set(current.id,next);
                 return next;
             });
@@ -100,4 +111,5 @@ const usePostStore = create((set) => {
         }),
     };
 });
+const usePostStore=createPostStore();
 export default usePostStore;

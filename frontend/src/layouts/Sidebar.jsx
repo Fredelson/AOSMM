@@ -1,3 +1,4 @@
+import { useSession,isAdmin,adminPaths } from "../auth/session";
 
 /**
  * AOSMM Main Sidebar
@@ -37,6 +38,7 @@ function Sidebar({
         ? COLLAPSED_WIDTH
         : SIDEBAR_WIDTH;
 
+    const user=useSession(s=>s.user);
     return (
         <Drawer
             variant={isMobile ? "temporary" : "permanent"}
@@ -99,7 +101,7 @@ function Sidebar({
                             px: isCollapsed ? 1.25 : 1.25,
                         }}
                     >
-                        {navigationItems.map((item) => (
+                        {navigationItems.filter(item=>!adminPaths.has(item.path)||isAdmin(user)).map((item) => (
                             <SidebarItem
                                 key={item.path}
                                 item={item}

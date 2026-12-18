@@ -1,8 +1,8 @@
 /** Fixed foundation configuration; enabling publishing cannot be done via .env. */
 export const SERVICE = Object.freeze({
     name: "aosmm-backend",
-    version: "0.17.0",
-    phase: 17,
+    version: "0.18.0",
+    phase: 18,
     apiVersion: "v1",
     apiPrefix: "/api/v1",
     businessTimezone: "Asia/Dubai"

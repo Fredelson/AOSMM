@@ -104,6 +104,27 @@ try{
         if(message.method==="Runtime.exceptionThrown")errors.push(message.params.exceptionDetails.exception?.description||message.params.exceptionDetails.text);
     });
     await command("Runtime.enable");await command("Page.enable");
+    // Mock only the authentication API in this disposable browser profile.
+    // Real password/JWT/authorization tests are run by the backend suite and live installer test.
+    await command("Page.addScriptToEvaluateOnNewDocument",{source:`(()=>{
+        const original=window.fetch.bind(window);
+        window.fetch=async(input,options={})=>{
+            const url=new URL(typeof input==="string"?input:input.url,location.href);
+            if(url.port!=="4000"||!url.pathname.startsWith("/api/v1/"))return original(input,options);
+            const user={id:"integration-user",email:"integration@example.test",displayName:"Integration Administrator",enabled:true,roles:sessionStorage.getItem("test-role")==="STAFF"?["STAFF"]:["ADMINISTRATOR"],mustChangePassword:false};
+            const respond=(status,data,error)=>new Response(JSON.stringify(status<400?{ok:true,data}:{ok:false,error}),{status,headers:{"Content-Type":"application/json"}});
+            if(url.pathname.endsWith("/auth/refresh")||url.pathname.endsWith("/auth/login")){
+                if(sessionStorage.getItem("test-signedout")==="1"&&!url.pathname.endsWith("/auth/login"))return respond(401,null,{code:"AUTH_REQUIRED",message:"Sign in"});
+                sessionStorage.removeItem("test-signedout");return respond(200,{user,accessToken:"test-only-token"});
+            }
+            if(url.pathname.endsWith("/auth/me"))return respond(200,user);
+            if(url.pathname.endsWith("/admin/local-decisions"))return user.roles.includes("ADMINISTRATOR")?respond(200,JSON.parse(options.body).items.map(x=>({id:"browser-test-"+x.id,fingerprint:x.fingerprint}))):respond(403,null,{code:"FORBIDDEN",message:"Administrator required"});
+            if(url.pathname.endsWith("/auth/logout")){sessionStorage.setItem("test-signedout","1");return respond(200,{signedOut:true});}
+            if(url.pathname.endsWith("/admin/users"))return respond(200,[user]);
+            if(url.pathname.endsWith("/admin/activity")||url.pathname.endsWith("/auth/sessions"))return respond(200,[]);
+            return respond(404,null,{code:"NOT_FOUND",message:"Not found"});
+        };
+    })()`});
     await visit("/tests/integration.html?token="+token);
     const tests=await until(()=>evaluate("window.__AOSMM_TEST_RESULTS__"),"IndexedDB and workflow checks",90000);
     for(const result of tests.results){console.log(result.ok?"PASS":"FAIL",result.name);if(!result.ok)failures.push(result.name+": "+result.error);}
@@ -202,6 +223,14 @@ try{
             assert(dimensions.scroll<=dimensions.viewport+4,"Horizontal overflow "+path+" "+JSON.stringify(dimensions));
         }
         await command("Emulation.clearDeviceMetricsOverride");
+    });
+    await check("Protected login screen and administrator routes",async()=>{
+        await evaluate("sessionStorage.setItem('test-signedout','1');true");
+        await visit("/users");await has("Welcome back");assert(!await evaluate("!!document.querySelector('main')"),"Protected layout visible while signed out");
+        await evaluate("sessionStorage.removeItem('test-signedout');sessionStorage.setItem('test-role','STAFF');true");
+        await command("Page.navigate",{url:origin+"/settings"});await has("AOSMM Dashboard");assert(!await evaluate("document.body.innerText.includes('User Management')"),"Staff admin menu visible");
+        await evaluate("sessionStorage.removeItem('test-role');true");
+        await visit("/users");await has("Create staff account");await has("Integration Administrator");
     });
     if(errors.length)failures.push("Uncaught browser errors: "+errors.join("\n"));
 }catch(error){failures.push(error.stack||error.message);}

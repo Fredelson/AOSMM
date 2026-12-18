@@ -1,7 +1,9 @@
 /** Run actual application modules against real IndexedDB in a disposable browser.
  * Never run against the user's normal AOSMM browser origin/profile.
  */
-import usePostStore from "../src/stores/usePostStore";
+// Existing local workflow regression uses a deliberately injected test-only decision service.
+import { createPostStore } from "../src/stores/usePostStore";
+const usePostStore=createPostStore(async posts=>posts.map((p)=>({id:"test-"+p.id,fingerprint:"test-fingerprint"})));
 import useMediaLibraryStore from "../src/stores/useMediaLibraryStore";
 import useSettingsStore from "../src/stores/useSettingsStore";
 import { DEFAULT_CONTENT_FORM_VALUES } from "../src/constants/contentForm";

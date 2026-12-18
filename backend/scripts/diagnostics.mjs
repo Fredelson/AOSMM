@@ -25,5 +25,5 @@ try{
     assert.equal(post.status,404);
     console.log("PASS: no write or publish endpoint");
     count++;
-    console.log(`STEP 17 OFFLINE DIAGNOSTICS PASSED (${count}/${count}); live SQL checks run separately; authentication remains disabled.`);
+    console.log(`STEP 18 OFFLINE DIAGNOSTICS PASSED (${count}/${count}); authentication boundary diagnostics and live SQL checks run separately.`);
 }finally{await runtime.stop();}

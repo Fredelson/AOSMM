@@ -3,7 +3,7 @@
  */
 import cors from "cors";
 import { failure } from "./responses.js";
-export function localAccess(config) {
+export function localAccess(config,authenticationEnabled=false) {
     const allowed = new Set(config.origins);
     return [
         (req,res,next)=>{
@@ -23,10 +23,10 @@ export function localAccess(config) {
                 // Requests without Origin (e.g. PowerShell) are permitted without CORS headers.
                 callback(null,origin !== undefined && allowed.has(origin));
             },
-            methods:["GET","HEAD","OPTIONS"],
-            allowedHeaders:["Content-Type"],
+            methods:authenticationEnabled?["GET","HEAD","OPTIONS","POST","PATCH","DELETE"]:["GET","HEAD","OPTIONS"],
+            allowedHeaders:authenticationEnabled?["Content-Type","Authorization","X-AOSMM-Request"]:["Content-Type"],
             exposedHeaders:["X-Request-Id","RateLimit","RateLimit-Policy","Retry-After"],
-            credentials:false,
+            credentials:authenticationEnabled,
             maxAge:600,
             optionsSuccessStatus:204
         })

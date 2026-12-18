@@ -27,13 +27,12 @@ import {
 
 import { useNavigate } from "react-router-dom";
 
-import useSettingsStore from "../../stores/useSettingsStore";
+import { useSession,signOut,isAdmin } from "../../auth/session";
+import { toast } from "react-toastify";
 
 function ProfileMenu() {
-    const settings = useSettingsStore(s => s.values);
-    // Local workspace identity is not an authenticated administrator account.
-    const currentUser = {name:settings.companyName,email:settings.email,avatar:settings.logo,
-        initials:settings.companyName.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase(),role:"Local workspace"};
+    const user=useSession(s=>s.user);
+    const currentUser={name:user.displayName,email:user.email,initials:user.displayName.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase(),role:isAdmin(user)?"Administrator":"Staff"};
     // Profile dropdown anchor
     const [anchorEl, setAnchorEl] = useState(null);
 
@@ -158,7 +157,7 @@ function ProfileMenu() {
                 <Divider />
 
                 {/* Profile settings shortcut */}
-                <MenuItem onClick={handleSettings}>
+                <MenuItem onClick={()=>{handleClose();navigate("/sessions");}}>
                     <ListItemIcon>
                         <UserRound size={18} />
                     </ListItemIcon>
@@ -167,28 +166,17 @@ function ProfileMenu() {
                 </MenuItem>
 
                 {/* Application settings shortcut */}
-                <MenuItem onClick={handleSettings}>
+                {isAdmin(user)&&<MenuItem onClick={handleSettings}>
                     <ListItemIcon>
                         <Settings size={18} />
                     </ListItemIcon>
 
                     Settings
-                </MenuItem>
+                </MenuItem>}
 
                 <Divider />
 
-                {/* Temporary frontend account notice */}
-                <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{
-                        display: "block",
-                        px: 2,
-                        py: 1,
-                    }}
-                >
-                    Frontend only · No authentication
-                </Typography>
+                <MenuItem onClick={()=>{handleClose();signOut().catch(e=>toast.error(e.message));}}>Sign out</MenuItem>
             </Menu>
         </>
     );

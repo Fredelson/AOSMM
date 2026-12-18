@@ -1,31 +1,35 @@
-# AOSMM Step 17 — SQL Server database foundation
+# AOSMM Step 18 — local administrator authentication and user management
 
-This is the second backend module, based on the verified Step 16 package. React and all local browser records remain untouched. No actual user account, OAuth token, publication, media or social metrics are created. The backend stays loopback-only on port 4000, and authentication and publishing remain disabled.
+This module extends the verified Step 17 SQL Server database foundation. It does not reset, recreate, seed or migrate existing browser content. The initial migration remains unchanged.
 
-## Database connection
+## Local configuration
 
-- New dedicated instance: `NAIS\SQLEXPRESS02`; TCP `127.0.0.1:14330`, named database `AOSMM`.
-- Prisma ORM and SQL Server adapter 7.10.1; lockfile included.
-- Windows-integrated admin provisioning is performed only on the exact verified instance. Fresh database and both login names must be absent.
-- SQL Server creates two native `.bak` backups (empty-before-migration and after migration) in its default backup directory; each is checked using `RESTORE VERIFYONLY WITH CHECKSUM`. This is a media verification check, not a full test restore.
-- A temporary database-scoped migration login is removed once migrations are applied. The final `aosmm_app` login can only read `dbo.SocialPlatform`. Future modules will explicitly grant permissions necessary to their features.
-- The installer generates a random password in the ignored local `.env`. Never print or commit it. Database communication uses encrypted TCP with a trusted local self-signed certificate exception, only on loopback; certificate identity validation is required before any network deployment.
-- Database models use UTC timestamps and referential constraints. Prisma SQL Server does not natively map a Json field; optional JSON strings are validated by SQL CHECK constraints.
-- Publishing job rows require an approved decision belonging to the exact revision and compatible target/account platform. Future application services must additionally enforce administrator roles, approval freshness, revocation and scheduler checks. There is no write or publish endpoint now.
+- Windows 11; SQL instance NAIS\SQLEXPRESS02, TCP 127.0.0.1:14330, AOSMM.
+- Node 24.7+ (native Argon2id), npm 10+, Prisma and MSSQL adapter 7.10.1.
+- Backend default 127.0.0.1:4000, frontend explicit local port 5173.
+- The existing ignored `.env` keeps its database credential. The installer generates a separate random 256-bit JWT key. No credential is stored in Git or the ZIP.
+- Cookie transport is HTTP **only on loopback**; HttpOnly, SameSite=Strict, exact Origin checks and mandatory custom request header guard unsafe requests. Remote deployment is intentionally unsupported; requires HTTPS, Secure cookies, certificate validation, distributed rate limits and further hardening.
+
+## Security model
+
+Administrator is provisioned locally through masked PowerShell prompts; the CLI will not overwrite an existing administrator or promote a staff account. No public registration. An administrator creates enabled staff with temporary passwords; staff must replace them before privileged use. Reset or disable revokes all staff sessions. The admin cannot be disabled or promoted/demoted through the application. Administrators and staff can change their own password and revoke their own sessions.
+
+Passwords use native Argon2id with 64 MiB, 3 passes, 1 lane and random 16-byte salts. A 12-character minimum and 256 UTF-8 byte maximum apply. Five consecutive failed attempts lock the account for 15 minutes; a loopback IP rate limiter further restricts login attempts. Unknown accounts require the same KDF work. Access JWTs use HS256 with restricted issuer/audience and 15-minute life; access tokens are in browser memory only. Refresh tokens are cryptographically random opaque 256-bit credentials, stored as SHA-256 digests; current token rotation and spent-token history are transactional. Refresh replay revokes its session, including associated access JWTs. Absolute 7-day session lifetime. Logout, own-session revocation, password change, and staff suspension are checked against SQL on every authenticated request.
+
+The database account has table-scoped privileges; no DDL, publication-job modification, audit UPDATE/DELETE, or approval UPDATE/DELETE. Auth actions and audit inserts occur in one SQL transaction. Audit list contains latest 200 events. Spent token and audit retention are indefinite in this module: operational retention and cleanup should be planned later. Security is for a trusted local Windows account; a person with OS access to ignored .env or browser IndexedDB is outside the web-auth trust boundary.
+
+## Content and approval boundaries
+
+Existing content, media, calendar, analytics and settings are browser-local records and not migrated into SQL. All application routes require authentication; administrator screens and decisions additionally check role at the API. Browser drafts remain shared within the same browser profile, not isolated between staff. The administrator can inspect existing local previews and record an exact local revision fingerprint (including ordered media file hashes) as a SQL audit receipt. Local statuses remain planning records, NOT SQL PublicationJob authorizations. A lost browser commit may leave an audit receipt; retrying the same decision and fingerprint is idempotent. Changed content requires renewed review. SQL revisions use existing ApprovalDecision rows, checked by current administrator identity, latest revision and non-archived post; SQL media approvals are refused until secure media preview is integrated. Existing older browser approvals remain visible historically and are never usable for publishing.
+
+No real publisher exists in this step. There is no publish endpoint, social API access, registration endpoint or app INSERT permission on PublicationJob. Future publishing must independently validate the current SQL revision, latest administrator decision, schedule, media and pause state, and use a separately scoped worker; never trust local statuses or planning receipts. Content ownership, shared multi-device media storage, and server-side staff data isolation are later modules, not implemented by this local auth-only step.
 
 ## Commands
 
-Run from installed backend:
-```powershell
-npm run verify
-npm run db:verify
-npm run dev
-```
-`verify` includes offline Prisma schema validation/client generation, ESLint, JavaScript build/import checks, Node tests and HTTP diagnostics. `db:verify` performs real live database, privilege and HTTP checks. Do not use `prisma migrate dev`, `db push`, or `migrate reset` on this database. The initial migration was generated with Prisma migrate diff and includes explicit SQL constraints. Future migration modules must keep these constraints intact. `db:deploy` and `db:status` are for controlled provisioning with the temporary migration URL, never the runtime application login.
+Run after the installer:
+- `npm run verify`: config, Prisma validate/generate, lint, source and API checks, Node tests, diagnostics.
+- `npm run dev`: starts loopback API.
+- `Test-Step-18.ps1`: includes frontend browser regression and real SQL/HTTP checks using masked local input.
+- Never use `prisma migrate dev`, `db push`, or `migrate reset` against AOSMM.
 
-- `GET /api/v1/health`: actual running process (200).
-- `GET /api/v1/ready`: actual database status; expected HTTP 503 until authentication and publication prerequisites exist.
-- `GET /api/v1/capabilities`: five planning platforms, disconnected; X manual only.
-- `GET /api/v1/openapi.json`: API contract.
-
-Next: Step 18 — implement administrator bootstrap and authentication without public signup. Staff roles are reference data only. No user exists yet.
+The existing /health, /ready, /capabilities and /openapi.json paths remain. Readiness deliberately reports 503 until a future real publishing worker exists. New auth/admin APIs are documented in OpenAPI and docs/step18-api.md.
