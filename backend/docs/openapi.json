@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Alpha Omega Social Media Marketing Manager API",
-    "version": "0.16.0",
-    "description": "Step 16 local-only read-only foundation. No authentication, database connection, or publishing."
+    "version": "0.17.0",
+    "description": "Step 17 local-only database foundation. No authentication or publishing."
   },
   "servers": [
     {
@@ -268,7 +268,12 @@
                               ],
                               "properties": {
                                 "database": {
-                                  "const": "not_configured"
+                                  "enum": [
+                                    "not_configured",
+                                    "connected",
+                                    "schema_not_ready",
+                                    "unavailable"
+                                  ]
                                 },
                                 "authentication": {
                                   "const": "not_implemented"
@@ -401,7 +406,7 @@
                           "const": false
                         },
                         "currentMode": {
-                          "const": "foundation_read_only"
+                          "const": "database_foundation_read_only"
                         },
                         "platforms": {
                           "type": "array",

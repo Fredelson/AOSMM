@@ -18,7 +18,7 @@ async function freePort(){
 test("CLI starts on a separate loopback port and answers real requests",{timeout:15000},async()=>{
     const port=await freePort();
     // Explicit isolated test settings, independent of the normal user server and .env.
-    const child=spawn(process.execPath,["src/server.js"],{cwd,env:{...process.env,AOSMM_HOST:"127.0.0.1",AOSMM_PORT:String(port),AOSMM_FRONTEND_ORIGINS:"http://localhost:5173",AOSMM_RATE_LIMIT:"120",AOSMM_LOG_LEVEL:"info",AOSMM_SHUTDOWN_TIMEOUT_MS:"2000"},stdio:["ignore","pipe","pipe"],windowsHide:true});
+    const child=spawn(process.execPath,["src/server.js"],{cwd,env:{...process.env,AOSMM_DB_PASSWORD:"",AOSMM_HOST:"127.0.0.1",AOSMM_PORT:String(port),AOSMM_FRONTEND_ORIGINS:"http://localhost:5173",AOSMM_RATE_LIMIT:"120",AOSMM_LOG_LEVEL:"info",AOSMM_SHUTDOWN_TIMEOUT_MS:"2000"},stdio:["ignore","pipe","pipe"],windowsHide:true});
     let output="";
     child.stdout.on("data",chunk=>output+=chunk.toString());
     child.stderr.on("data",chunk=>output+=chunk.toString());

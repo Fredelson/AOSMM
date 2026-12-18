@@ -1,0 +1,257 @@
+// SQL Server foundation. IDs and timestamps are stable for future API migration.
+// All relationships use NO ACTION: SQL Server avoids multiple cascade paths,
+// and destructive operations will require a future explicit service transaction.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+}
+
+// Authentication is NOT implemented yet. No users or passwords are seeded.
+model Role {
+  id          String     @id @db.NVarChar(32)
+  description String     @db.NVarChar(200)
+  users       UserRole[]
+}
+
+model User {
+  id           String        @id @default(uuid()) @db.NVarChar(36)
+  email        String        @unique @db.NVarChar(254)
+  displayName  String        @db.NVarChar(120)
+  passwordHash String        @db.NVarChar(255)
+  enabled      Boolean       @default(false)
+  createdAt    DateTime      @default(dbgenerated("SYSUTCDATETIME()"))
+  updatedAt    DateTime      @updatedAt
+  roles        UserRole[]
+  sessions     RefreshSession[]
+  revisions    PostRevision[]
+  approvals    ApprovalDecision[]
+  media        MediaAsset[]
+  notifications Notification[]
+  auditEvents AuditEvent[]
+}
+
+model UserRole {
+  userId String @db.NVarChar(36)
+  roleId String @db.NVarChar(32)
+  user User @relation(fields:[userId], references:[id], onDelete:NoAction,onUpdate:NoAction)
+  role Role @relation(fields:[roleId], references:[id], onDelete:NoAction,onUpdate:NoAction)
+  @@id([userId,roleId])
+}
+
+model RefreshSession {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  userId String @db.NVarChar(36)
+  tokenHash String @unique @db.NVarChar(128)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  user User @relation(fields:[userId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@index([userId,expiresAt])
+}
+
+model BrandSettings {
+  id String @id @db.NVarChar(32)
+  companyName String @db.NVarChar(180)
+  timezone String @db.NVarChar(64)
+  settingsJson String? @db.NVarChar(Max)
+  updatedAt DateTime @updatedAt
+}
+
+model SocialPlatform {
+  id String @id @db.NVarChar(24)
+  displayName String @db.NVarChar(64)
+  manualOnly Boolean @default(false)
+  accounts SocialAccount[]
+  targets PostTarget[]
+}
+
+model SocialAccount {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  platformId String @db.NVarChar(24)
+  externalAccountId String @db.NVarChar(180)
+  displayName String @db.NVarChar(180)
+  status String @default("DISCONNECTED") @db.NVarChar(32)
+  // OAuth tokens will be stored separately in an encrypted credential store.
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  platform SocialPlatform @relation(fields:[platformId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  jobs PublicationJob[]
+  @@unique([platformId,externalAccountId])
+  @@unique([id,platformId])
+}
+
+model MediaAsset {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  uploadedById String @db.NVarChar(36)
+  originalName String @db.NVarChar(255)
+  storageKey String @unique @db.NVarChar(350)
+  contentType String @db.NVarChar(100)
+  sizeBytes BigInt
+  sha256 String @db.Char(64)
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  uploadedBy User @relation(fields:[uploadedById],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  revisions RevisionMedia[]
+}
+
+model Post {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  updatedAt DateTime @updatedAt
+  archivedAt DateTime?
+  revisions PostRevision[]
+}
+
+// Revisions are the approval boundary. Editing content will create a new revision.
+model PostRevision {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  postId String @db.NVarChar(36)
+  authorId String @db.NVarChar(36)
+  revisionNumber Int
+  title String @db.NVarChar(100)
+  contentType String @db.NVarChar(24)
+  caption String @db.NVarChar(Max)
+  campaign String? @db.NVarChar(160)
+  expiresAt DateTime?
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  post Post @relation(fields:[postId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  author User @relation(fields:[authorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  media RevisionMedia[]
+  targets PostTarget[]
+  approvals ApprovalDecision[]
+  @@unique([postId,revisionNumber])
+}
+
+model RevisionMedia {
+  revisionId String @db.NVarChar(36)
+  mediaId String @db.NVarChar(36)
+  position Int
+  revision PostRevision @relation(fields:[revisionId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  media MediaAsset @relation(fields:[mediaId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@id([revisionId,mediaId])
+  @@unique([revisionId,position])
+}
+
+model PostTarget {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  revisionId String @db.NVarChar(36)
+  platformId String @db.NVarChar(24)
+  caption String? @db.NVarChar(Max)
+  // UTC instant, not a locale-dependent date string.
+  scheduledAt DateTime?
+  revision PostRevision @relation(fields:[revisionId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  platform SocialPlatform @relation(fields:[platformId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  jobs PublicationJob[]
+  @@unique([revisionId,platformId])
+  @@unique([id,revisionId,platformId])
+  @@index([scheduledAt])
+}
+
+// Decisions are append-only by future service policy. Jobs can reference only
+// APPROVED decisions for the same revision (additional SQL CHECK in migration).
+model ApprovalDecision {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  revisionId String @db.NVarChar(36)
+  reviewerId String @db.NVarChar(36)
+  decision String @db.NVarChar(24)
+  notes String? @db.NVarChar(Max)
+  decidedAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  revision PostRevision @relation(fields:[revisionId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  reviewer User @relation(fields:[reviewerId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  jobs PublicationJob[]
+  @@unique([id,revisionId,decision])
+  @@index([revisionId,decidedAt])
+}
+
+model PublicationJob {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  targetId String @db.NVarChar(36)
+  revisionId String @db.NVarChar(36)
+  platformId String @db.NVarChar(24)
+  accountId String @db.NVarChar(36)
+  approvalId String @db.NVarChar(36)
+  approvalDecision String @default("APPROVED") @db.NVarChar(24)
+  idempotencyKey String @unique @db.NVarChar(128)
+  state String @default("QUEUED") @db.NVarChar(32)
+  scheduledAt DateTime
+  externalPostId String? @db.NVarChar(200)
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  target PostTarget @relation(fields:[targetId,revisionId,platformId],references:[id,revisionId,platformId],onDelete:NoAction,onUpdate:NoAction)
+  approval ApprovalDecision @relation(fields:[approvalId,revisionId,approvalDecision],references:[id,revisionId,decision],onDelete:NoAction,onUpdate:NoAction)
+  account SocialAccount @relation(fields:[accountId,platformId],references:[id,platformId],onDelete:NoAction,onUpdate:NoAction)
+  attempts PublicationAttempt[]
+  metrics PostMetric[]
+  comments SocialComment[]
+  @@index([state,scheduledAt])
+}
+
+model PublicationAttempt {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  jobId String @db.NVarChar(36)
+  attemptNumber Int
+  result String @db.NVarChar(32)
+  errorCode String? @db.NVarChar(100)
+  attemptedAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  job PublicationJob @relation(fields:[jobId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@unique([jobId,attemptNumber])
+}
+
+// Null = metric unavailable. No fabricated zeros or engagement data.
+model PostMetric {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  jobId String @db.NVarChar(36)
+  capturedAt DateTime
+  impressions BigInt?
+  reach BigInt?
+  likes BigInt?
+  comments BigInt?
+  shares BigInt?
+  clicks BigInt?
+  views BigInt?
+  job PublicationJob @relation(fields:[jobId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@unique([jobId,capturedAt])
+}
+
+model SocialComment {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  jobId String @db.NVarChar(36)
+  externalCommentId String @db.NVarChar(180)
+  authorDisplayName String? @db.NVarChar(180)
+  body String @db.NVarChar(Max)
+  publishedAt DateTime?
+  capturedAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  job PublicationJob @relation(fields:[jobId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@unique([jobId,externalCommentId])
+}
+
+model ContentTemplate {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  name String @db.NVarChar(120)
+  caption String @db.NVarChar(Max)
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  updatedAt DateTime @updatedAt
+}
+
+model Notification {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  userId String @db.NVarChar(36)
+  kind String @db.NVarChar(64)
+  message String @db.NVarChar(500)
+  readAt DateTime?
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  user User @relation(fields:[userId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@index([userId,readAt])
+}
+
+model AuditEvent {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  actorId String? @db.NVarChar(36)
+  action String @db.NVarChar(100)
+  entityType String @db.NVarChar(80)
+  entityId String? @db.NVarChar(100)
+  detailsJson String? @db.NVarChar(Max)
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  actor User? @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@index([entityType,entityId,createdAt])
+}

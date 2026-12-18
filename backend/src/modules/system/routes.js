@@ -5,13 +5,13 @@ import { success,failure } from "../../http/responses.js";
 import { health,readiness,capabilities } from "./system.js";
 const openapi = JSON.parse(readFileSync(new URL("../../../docs/openapi.json",import.meta.url),"utf8"));
 
-export function systemRoutes() {
+export function systemRoutes(databaseStatus = async()=> "not_configured") {
     const router = Router({caseSensitive:true,strict:true});
     router.get("/health",(req,res)=>success(req,res,health()));
     // Readiness deliberately returns a non-2xx status until dependencies exist.
-    router.get("/ready",(req,res)=>res.status(503).json({
-        ok:false,error:{code:"NOT_READY",message:"The server is running; database and authentication are not implemented."},
-        data:readiness(),requestId:req.requestId
+    router.get("/ready",async(req,res)=>res.status(503).json({
+        ok:false,error:{code:"NOT_READY",message:"The server is running; authentication and publishing remain disabled."},
+        data:readiness(await databaseStatus()),requestId:req.requestId
     }));
     router.get("/capabilities",(req,res)=>success(req,res,capabilities()));
     router.get("/openapi.json",(_req,res)=>res.status(200).json(openapi));

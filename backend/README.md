@@ -1,51 +1,31 @@
-# AOSMM — Backend Step 16
+# AOSMM Step 17 — SQL Server database foundation
 
-Local, read-only REST API foundation for Alpha Omega Social Media Marketing Manager. This is not a production deployment. It does not replace the existing React application or access its records.
+This is the second backend module, based on the verified Step 16 package. React and all local browser records remain untouched. No actual user account, OAuth token, publication, media or social metrics are created. The backend stays loopback-only on port 4000, and authentication and publishing remain disabled.
 
-## Run locally
+## Database connection
 
-Use Node.js 24 or newer and npm 10 or newer. On Windows, use the enclosing package installer, or from a **new** backend directory run:
+- New dedicated instance: `NAIS\SQLEXPRESS02`; TCP `127.0.0.1:14330`, named database `AOSMM`.
+- Prisma ORM and SQL Server adapter 7.10.1; lockfile included.
+- Windows-integrated admin provisioning is performed only on the exact verified instance. Fresh database and both login names must be absent.
+- SQL Server creates two native `.bak` backups (empty-before-migration and after migration) in its default backup directory; each is checked using `RESTORE VERIFYONLY WITH CHECKSUM`. This is a media verification check, not a full test restore.
+- A temporary database-scoped migration login is removed once migrations are applied. The final `aosmm_app` login can only read `dbo.SocialPlatform`. Future modules will explicitly grant permissions necessary to their features.
+- The installer generates a random password in the ignored local `.env`. Never print or commit it. Database communication uses encrypted TCP with a trusted local self-signed certificate exception, only on loopback; certificate identity validation is required before any network deployment.
+- Database models use UTC timestamps and referential constraints. Prisma SQL Server does not natively map a Json field; optional JSON strings are validated by SQL CHECK constraints.
+- Publishing job rows require an approved decision belonging to the exact revision and compatible target/account platform. Future application services must additionally enforce administrator roles, approval freshness, revocation and scheduler checks. There is no write or publish endpoint now.
 
+## Commands
+
+Run from installed backend:
 ```powershell
-Copy-Item .env.example .env
-npm ci --include=dev --ignore-scripts --no-audit --no-fund
 npm run verify
+npm run db:verify
 npm run dev
 ```
+`verify` includes offline Prisma schema validation/client generation, ESLint, JavaScript build/import checks, Node tests and HTTP diagnostics. `db:verify` performs real live database, privilege and HTTP checks. Do not use `prisma migrate dev`, `db push`, or `migrate reset` on this database. The initial migration was generated with Prisma migrate diff and includes explicit SQL constraints. Future migration modules must keep these constraints intact. `db:deploy` and `db:status` are for controlled provisioning with the temporary migration URL, never the runtime application login.
 
-`npm start` runs the same JavaScript server without watch mode. No transpilation or bundling is required: `npm run build` checks JavaScript syntax, parses the API document, and verifies application imports. `npm run verify` adds configuration validation, ESLint, tests and in-process HTTP diagnostics. Internet access to the npm registry is needed for dependency installation unless packages are cached.
+- `GET /api/v1/health`: actual running process (200).
+- `GET /api/v1/ready`: actual database status; expected HTTP 503 until authentication and publication prerequisites exist.
+- `GET /api/v1/capabilities`: five planning platforms, disconnected; X manual only.
+- `GET /api/v1/openapi.json`: API contract.
 
-The server listens on `127.0.0.1:4000` by default. Frontend development can continue independently on port 5173. `.env.example` contains safe defaults only; `.env` is ignored by Git. Configure an alternative local port via `AOSMM_PORT` if needed. Keep the local-only restrictions intact. Do not send credentials to these read-only routes.
-
-## Real HTTP endpoints
-
-| GET path | Status | Purpose |
-|---|---:|---|
-| `/` | 200 | Service information |
-| `/api/v1/health` | 200 | Running process, version and uptime |
-| `/api/v1/ready` | 503 | Deliberately unavailable: database/authentication not implemented; publishing disabled |
-| `/api/v1/capabilities` | 200 | Actual feature flags and five planning platforms |
-| `/api/v1/openapi.json` | 200 | Machine-readable API contract |
-
-Example: `Invoke-RestMethod http://127.0.0.1:4000/api/v1/health`. HEAD requests to read endpoints are also supported. `503` readiness is expected. No live publishing endpoint, OAuth flow, or user registration is exposed.
-
-## Source organization
-
-- `src/config/`: validated environment and service metadata
-- `src/http/`: local access rules, response/error envelopes, request context, HTTP lifecycle
-- `src/modules/system/`: health, readiness, capabilities and API reference routes
-- `src/modules/platforms/`: platform planning registry
-- `src/utils/`: structured, redacted request logging
-- `src/app.js`: injectable Express application factory
-- `src/server.js`: entry point, startup and graceful stop
-- `docs/`: API contract and compatibility notes
-- `scripts/`: configuration, build verification and diagnostics
-- `tests/`: automated configuration, HTTP, lifecycle and CLI tests
-
-## Security boundary
-
-Loopback-only networking, strict local origin/host checks, security headers, a bounded JSON parser, in-memory request limits, request IDs and sanitized errors/logs are foundation measures. They are not substitutes for authentication, authorization, database constraints or deployment hardening. No live API credentials, social data, or media are bundled. All five platforms remain disconnected, and X stays manual-only under the no-paid-API policy. Live publishing and analytics availability depend on platform permissions and current API terms; no subscription is enabled.
-
-## Next step
-
-Step 17: MySQL Community database and Prisma schema/migrations. Step 18: administrator authentication and future staff authorization. See `docs/frontend-compatibility.md` for preservation and migration boundaries. The backend must enforce manual, revision-aware approval before any future publishing operation; an imported local status must never serve as publish authorization.
+Next: Step 18 — implement administrator bootstrap and authentication without public signup. Staff roles are reference data only. No user exists yet.

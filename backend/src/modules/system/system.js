@@ -13,11 +13,11 @@ export function health() {
     };
 }
 
-export function readiness() {
+export function readiness(database = "not_configured") {
     return {
         status:"not_ready",
         checks:{
-            database:"not_configured",
+            database,
             authentication:"not_implemented",
             publishing:"disabled"
         }
@@ -36,7 +36,7 @@ export function capabilities() {
         paidApiUsageEnabled:false,
         dataMigrationEnabled:false,
         liveAnalyticsEnabled:false,
-        currentMode:"foundation_read_only",
+        currentMode:"database_foundation_read_only",
         platforms:platformCapabilities()
     };
 }

@@ -1,6 +1,6 @@
 # Frontend compatibility and data preservation
 
-The completed Step 15 frontend snapshot was inspected as the integration reference. This module adds only a sibling `backend` directory; it does not edit any React sources, call browser storage, alter the frontend origin, or seed fake records.
+The completed Step 15 frontend snapshot was inspected as the integration reference. Step 17 updates only the sibling `backend` directory; it does not edit any React sources, call browser storage, alter the frontend origin, or seed fake records.
 
 ## Future data migration (not in Step 16)
 
@@ -9,14 +9,14 @@ The completed Step 15 frontend snapshot was inspected as the integration referen
 - Investigate title, content type, media references, platform selection, `platformCaptions`, campaign, `expiresOn`, schedule mode/date/time, UTC `scheduledAt`, history and approval state in the latest source before mapping records. Preserve Dubai scheduling semantics (`Asia/Dubai`).
 - Platform identifiers: `facebook`, `instagram`, `tiktok`, `threads`, `x`. Distinguish planning support from authorized API operations.
 - Migration must be explicit, previewable, idempotent, authenticated, validated and non-destructive. Never clear browser records without a separate verified backup and explicit approval. Imported approval flags are historical metadata, not server authorization; require a real administrator approval against the current content revision before publication.
-- Keep the original frontend behavior and styling. Do not make its existing modules depend on the Step 16 API yet.
+- Keep the original frontend behavior and styling. Do not make its existing modules depend on the Step 17 API yet.
 
 ## Proposed backend sequence
 
 | Step | Scope |
 |---:|---|
 | 16 | Foundation, REST API, configuration, diagnostics and tests |
-| 17 | MySQL Community and Prisma schema/migrations |
+| 17 | SQL Server Express and Prisma schema/migrations |
 | 18 | Single administrator bootstrap, login, session/refresh, future staff roles; no public signup |
 | 19 | Brand and application settings |
 | 20 | Media library and safe storage |

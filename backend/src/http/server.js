@@ -4,10 +4,10 @@ import { createApp } from "../app.js";
 import { createLogger } from "../utils/logger.js";
 import { readConfig } from "../config/environment.js";
 
-export async function startServer({config=readConfig(),logger=createLogger(config.logLevel),port=config.port}={}) {
+export async function startServer({config=readConfig(),logger=createLogger(config.logLevel),port=config.port,databaseStatus=async()=> "not_configured"}={}) {
     // Port 0 is a test-only factory override; normal runtime config disallows 0.
     if (config.host !== "127.0.0.1") throw new Error("Only the loopback API bind is supported.");
-    const server = createServer(createApp({config,logger}));
+    const server = createServer(createApp({config,logger,databaseStatus}));
     server.requestTimeout = 30_000;
     server.headersTimeout = 10_000;
     server.keepAliveTimeout = 5_000;

@@ -1,0 +1,2 @@
+# Prisma 7.10.1 SQL Server migration engine identifier; schema remains sqlserver.
+provider = "mssql"
