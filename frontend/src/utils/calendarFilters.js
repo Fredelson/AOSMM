@@ -14,6 +14,6 @@ export function filterCalendarPosts(posts, filters) {
         return (filters.platform === "all" || (values.platforms || []).includes(filters.platform))
             && (filters.contentType === "all" || values.contentType === filters.contentType)
             && (filters.status === "all" || post.status === filters.status)
-            && (!query || [values.title || "Untitled draft", values.caption].some(value => String(value || "").toLowerCase().includes(query)));
+            && (!query || [values.title || "Untitled draft", values.caption,values.campaign,...Object.values(values.platformCaptions||{})].some(value => String(value || "").toLowerCase().includes(query)));
     });
 }

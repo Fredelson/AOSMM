@@ -34,10 +34,10 @@ import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import CheckIcon from "@mui/icons-material/Check";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import ImageIcon from "@mui/icons-material/Image";
-import FacebookIcon from "@mui/icons-material/Facebook";
-import InstagramIcon from "@mui/icons-material/Instagram";
-import WhatsAppIcon from "@mui/icons-material/WhatsApp";
-import MusicNoteIcon from "@mui/icons-material/MusicNote";
+import SocialPlatformIcon from "../common/SocialPlatformIcon";
+
+
+
 import VisibilityIcon from "@mui/icons-material/Visibility";
 
 // React Router
@@ -92,44 +92,7 @@ const statusStyles = {
  * TikTok temporarily uses a music note icon
  * to avoid installing another icon package.
  */
-function PlatformIcon({ platform }) {
-  const iconStyle = {
-    fontSize: 18,
-  };
-
-  switch (platform.toLowerCase()) {
-    case "facebook":
-      return (
-        <FacebookIcon
-          sx={{ ...iconStyle, color: "#1877F2" }}
-        />
-      );
-
-    case "instagram":
-      return (
-        <InstagramIcon
-          sx={{ ...iconStyle, color: "#E4405F" }}
-        />
-      );
-
-    case "whatsapp":
-      return (
-        <WhatsAppIcon
-          sx={{ ...iconStyle, color: "#25D366" }}
-        />
-      );
-
-    case "tiktok":
-      return (
-        <MusicNoteIcon
-          sx={{ ...iconStyle, color: "#111827" }}
-        />
-      );
-
-    default:
-      return null;
-  }
-}
+function PlatformIcon({platform}) { return <SocialPlatformIcon platform={platform} size={18}/>; }
 
 /**
  * Main Publishing Timeline component.

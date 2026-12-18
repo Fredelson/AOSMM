@@ -39,6 +39,9 @@ export const DEFAULT_CONTENT_FORM_VALUES =
         contentType: DEFAULT_CONTENT_TYPE,
         title: "",
         caption: "",
+        platformCaptions: {},
+        campaign: "",
+        expiresOn: "",
         media: Object.freeze([]),
         // Selected platform IDs are preserved between wizard steps.
         platforms: Object.freeze([]),

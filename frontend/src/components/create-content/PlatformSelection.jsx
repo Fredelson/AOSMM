@@ -24,57 +24,16 @@ import {
     Alert,
     Button,
     Chip,
+    TextField,
 } from "@mui/material";
 
 import useSettingsStore from "../../stores/useSettingsStore";
 import { useController, useWatch } from "react-hook-form";
-import { getPlatformError, validatePlatformSelection } from "../../utils/platformUtils";
+import { getPlatformError, validatePlatformSelection, platformCaption } from "../../utils/platformUtils";
 
-// Social media platform icons.
-import FacebookIcon from
-    "@mui/icons-material/Facebook";
-
-import InstagramIcon from
-    "@mui/icons-material/Instagram";
-
-import MusicNoteIcon from
-    "@mui/icons-material/MusicNote";
-
-// Official AOSMM color palette.
+import { PLATFORMS } from "../../constants/platforms";
+import SocialPlatformIcon from "../common/SocialPlatformIcon";
 import { colors } from "../../theme/colors";
-
-/**
- * Supported social media platforms.
- *
- * These are platform definitions only.
- * They do not represent connected accounts.
- */
-const PLATFORMS = [
-    {
-        id: "facebook",
-        name: "Facebook",
-        description:
-            "Create posts, stories and reels for Facebook.",
-        icon: FacebookIcon,
-        color: colors.social.facebook,
-    },
-    {
-        id: "instagram",
-        name: "Instagram",
-        description:
-            "Share photos, videos, stories and reels.",
-        icon: InstagramIcon,
-        color: colors.social.instagram,
-    },
-    {
-        id: "tiktok",
-        name: "TikTok",
-        description:
-            "Prepare short-form video content for TikTok.",
-        icon: MusicNoteIcon,
-        color: colors.social.tiktok,
-    },
-];
 
 /**
  * Main platform selection component.
@@ -84,9 +43,12 @@ export default function PlatformSelection({ control }) {
     const { field } = useController({ control, name: "platforms" });
     const contentType = useWatch({ control, name: "contentType" });
     const media = useWatch({ control, name: "media" }) ?? [];
+    const {field:overrides} = useController({control,name:"platformCaptions"});
+    const caption = useWatch({control,name:"caption"});
     const selected = field.value ?? [];
+    const values = {caption,platformCaptions:overrides.value};
     const eligible = PLATFORMS.filter(p => !getPlatformError(p.id, contentType, media)).map(p => p.id);
-    const error = validatePlatformSelection(selected, contentType, media);
+    const error = validatePlatformSelection(selected, contentType, media, values);
     // Preserve incompatible selections until the user explicitly removes them.
     const toggle = id => field.onChange(selected.includes(id) ? selected.filter(value => value !== id) : [...selected, id]);
     return (
@@ -163,17 +125,19 @@ export default function PlatformSelection({ control }) {
                 </Box>
                 {/* Render all supported platforms */}
                 {PLATFORMS.map((platform) => (
+                    <Box key={platform.id} sx={{display:"grid",gap:1}}>
                     <PlatformCard
-                        key={platform.id}
                         platform={platform}
                         checked={selected.includes(platform.id)}
                         error={getPlatformError(platform.id, contentType, media)}
                         onToggle={() => toggle(platform.id)}
                     />
+                    {selected.includes(platform.id) && <TextField fullWidth multiline minRows={2} label={platform.name+" caption override"} value={overrides.value?.[platform.id]||""} onChange={event=>overrides.onChange({...overrides.value,[platform.id]:event.target.value})} error={Array.from(platformCaption(values,platform.id)).length>platform.captionLimit} helperText={`${Array.from(platformCaption(values,platform.id)).length} / ${platform.captionLimit} local characters · Leave empty to inherit the common caption.`} slotProps={{htmlInput:{maxLength:5000}}}/>}
+                    </Box>
                 ))}
 
                 <Box sx={{ borderTop: "1px solid", borderColor: colors.border.light, pt: 2 }}>
-                    <Typography variant="subtitle2">Selection Summary — {selected.length} of 3 selected</Typography>
+                    <Typography variant="subtitle2">Selection Summary — {selected.length} of {PLATFORMS.length} selected</Typography>
                     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
                         {PLATFORMS.filter(p => selected.includes(p.id)).map(p => <Chip key={p.id} label={p.name} onDelete={() => toggle(p.id)} />)}
                     </Box>
@@ -197,7 +161,7 @@ function PlatformCard({ platform, checked, error, onToggle }) {
     const accountName = useSettingsStore(s => s.values[platform.id]);
 
     // Get the icon assigned to this platform.
-    const PlatformIcon = platform.icon;
+
 
     return (
         <Box
@@ -237,12 +201,7 @@ function PlatformCard({ platform, checked, error, onToggle }) {
                 }}
             >
 
-                <PlatformIcon
-                    sx={{
-                        fontSize: 28,
-                        color: platform.color,
-                    }}
-                />
+                <SocialPlatformIcon platform={platform.id} size={28} showTooltip={false}/>
 
             </Box>
 

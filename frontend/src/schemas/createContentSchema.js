@@ -81,6 +81,10 @@ const contentFields = z
             `Caption must not exceed ${CONTENT_FORM_LIMITS.CAPTION_MAX_LENGTH} characters.`
         ),
 
+        // Optional fields preserve compatibility with every Step 14 record.
+        campaign: z.string().trim().max(100).optional(),
+        expiresOn: z.string().optional(),
+        platformCaptions: z.partialRecord(z.enum(PLATFORM_IDS), z.string().max(5000)).optional(),
         media: z.array(
             z.custom(
                 isBrowserFile,
@@ -106,7 +110,7 @@ const platformFields = contentFields.extend({
 });
 function refinePlatforms(values, context) {
     refineMedia(values, context);
-    const error = validatePlatformSelection(values.platforms, values.contentType, values.media);
+    const error = validatePlatformSelection(values.platforms, values.contentType, values.media, values);
     if (error) context.addIssue({ code: "custom", path: ["platforms"], message: error });
 }
 export const platformStepSchema = platformFields.superRefine(refinePlatforms);

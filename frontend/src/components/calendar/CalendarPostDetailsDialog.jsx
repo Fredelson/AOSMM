@@ -30,7 +30,8 @@ function Attachment({ file, index }) {
 }
 
 const statuses = { pendingApproval: "Pending approval", draft: "Draft", approved: "Approved", rejected: "Rejected", scheduled: "Scheduled", published: "Published", failed: "Failed" };
-const platformNames = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok" };
+import { PLATFORM_LABELS as platformNames } from "../../constants/platforms";
+import { platformCaption } from "../../utils/platformUtils";
 // Format the real UTC instant, not FullCalendar's shifted display coordinate.
 function scheduleLabel(post) {
     const instant = Date.parse(post.scheduledAt);
@@ -67,6 +68,9 @@ export default function CalendarPostDetailsDialog({ post, open, onClose, extraAc
                     <Divider/>
                     <Typography variant="subtitle2">Caption</Typography>
                     <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{caption || "No caption saved."}</Typography>
+                    {values.campaign && <Typography variant="body2">Campaign: {values.campaign}</Typography>}
+                    {values.expiresOn && <Typography variant="body2">Promotion expiry: {values.expiresOn} (Dubai)</Typography>}
+                    {platforms.filter(id=>values.platformCaptions?.[id]?.trim()).map(id=><Box key={id}><Typography variant="subtitle2">{platformNames[id]} caption</Typography><Typography variant="body2" sx={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{platformCaption(values,id)}</Typography></Box>)}
                     {hashtags.length > 0 && <><Typography variant="subtitle2">Hashtags</Typography><Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>{hashtags.map(tag => <Chip key={tag} size="small" label={tag} sx={{ maxWidth: "100%" }}/>)}</Box></>}
                     <Typography variant="caption" color="text.secondary">Read-only preview. Manual approval is required before publishing.</Typography>
                 </Box>

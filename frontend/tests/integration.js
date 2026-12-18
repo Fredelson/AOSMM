@@ -13,6 +13,13 @@ import { summarize, csv } from "../src/utils/analytics";
 import { plannerRecords, dashboardMetrics, timelineRecords, recordNotices } from "../src/utils/dashboardRecords";
 import { planningAccounts } from "../src/utils/accountConfiguration";
 import { calendarEvents } from "../src/utils/calendarEvents";
+import { PLATFORM_IDS } from "../src/constants/platforms";
+import { createContentSchema } from "../src/schemas/createContentSchema";
+import { batchSlots,campaignGroups,queueState } from "../src/utils/planning";
+import { platformCaption } from "../src/utils/platformUtils";
+import { calendarStatistics } from "../src/utils/calendarStatistics";
+import { listTemplates,storeTemplate,removeTemplate } from "../src/utils/planningLibrary";
+import { socialRows,totalMetric,engagementRate,platformUrl,followerHistories,postingTimes } from "../src/utils/socialInsights";
 import { filterCalendarPosts, DEFAULT_FILTERS } from "../src/utils/calendarFilters";
 
 // Gate the harness to a runner-created Vite mode, random token, and an empty database.
@@ -143,6 +150,77 @@ try {
         await store().mutate([p],"approve");
         assert(current(p.id).status==="approved"&&current(p.id).scheduledAt===null,"After approval status incorrect");
         await reject(()=>store().mutate([current(p.id)],"publish"),"Local publishing unexpectedly allowed");
+    });
+    await check("Five platforms, text posts, caption overrides and local preflight",async()=>{
+        assert(PLATFORM_IDS.length===5&&planningAccounts(useSettingsStore.getState().values).length===5,"Registry not synchronized");
+        assert(createContentSchema.safeParse({...base,platforms:["threads","x"],media:[]}).success,"Text-only platform posts rejected");
+        assert(!createContentSchema.safeParse({...base,platforms:["x"],caption:"a".repeat(281)}).success,"Long X caption accepted");
+        const values={...base,platforms:["threads","x"],caption:"a".repeat(501),platformCaptions:{threads:"Short Threads",x:"Short X"}};
+        assert(createContentSchema.safeParse(values).success&&platformCaption(values,"x")==="Short X","Override not validated");
+        assert(!createContentSchema.safeParse({...base,platforms:["threads"],contentType:"story"}).success,"Unsupported story accepted");
+        assert(!createContentSchema.safeParse({...base,platforms:["x"],media:[],caption:""}).success,"Empty X post accepted");
+        const p=await store().save({...values,title:"Five channel campaign",campaign:"Dubai winter"},"pendingApproval");
+        fixture.campaignPost=p.id;
+        assert(current(p.id).values.platformCaptions.x==="Short X"&&current(p.id).values.campaign==="Dubai winter","New fields stripped");
+        assert(campaignGroups(store().posts).find(g=>g.name==="Dubai winter").pending===1,"Campaign counts wrong");
+        assert(calendarStatistics(calendarEvents(store().posts),future.slice(0,7)).data.find(x=>x.id==="threads").count>=1,"Calendar placements missing");
+    });
+    await check("Expiration rejects submission, approval and rescheduling",async()=>{
+        await reject(()=>store().save({...base,expiresOn:today},"pendingApproval"),"Schedule after expiry accepted");
+        const draft=await store().save({...base,title:"Expiry guarded",expiresOn:future},"pendingApproval");
+        await reject(()=>store().reschedule(draft,future2,"10:00"),"Expired reschedule accepted");
+        await store().mutate([draft],"approve");
+        assert(current(draft.id).status==="scheduled","Valid expiration rejected");
+        assert(queueState({...current(draft.id),values:{...draft.values,expiresOn:"2000-01-01"}},false).includes("expired"),"Queue did not block expired promotion");
+    });
+    await check("Batch schedule uses Dubai time and invalid batches commit nothing",async()=>{
+        const p=current(fixture.campaignPost);
+        const draft=await store().save({...base,title:"Bulk draft"},"draft");
+        const slots=batchSlots(future2,"23:45",2,30);
+        assert(slots[1].scheduleDate!==slots[0].scheduleDate&&slots[1].scheduleTime==="00:15","Dubai day rollover wrong");
+        await reject(()=>store().mutate([p,draft],"bulkSchedule",{slots:{[p.id]:slots[0]}}),"Missing slot accepted");
+        await store().load();assert(current(p.id).scheduledAt===p.scheduledAt,"Partial batch committed");
+        await store().mutate([p,draft],"bulkSchedule",{slots:{[p.id]:slots[0],[draft.id]:slots[1]}});
+        assert(current(p.id).status==="pendingApproval"&&current(draft.id).status==="draft","Batch bypassed approval");
+        assert(current(draft.id).scheduledAt===slots[1].scheduledAt,"Batch schedule not persisted");
+    });
+    await check("Repeat drafts are atomic, independent and duplicate-safe",async()=>{
+        const p=current(fixture.campaignPost);
+        const repeats=await store().repeat(p,future2,"09:00",3,1440);
+        assert(repeats.length===3&&repeats.every(r=>r.status==="draft"&&!r.approvalHistory.length&&r.values.platformCaptions.x==="Short X"),"Repeat inherited approval or lost content");
+        const total=store().posts.length;
+        await reject(()=>store().repeat(p,future2,"09:00",3,1440),"Duplicate recurrence accepted");
+        await store().load();assert(store().posts.length===total,"Repeat failed atomically");
+        assert(current(p.id).updatedAt===p.updatedAt,"Source was changed");
+    });
+    await check("Reusable caption and hashtag templates persist separately",async()=>{
+        const caption=storeTemplate("Seasonal offer","Book your trip today","caption");
+        const tags=storeTemplate("Travel tags","#Dubai #Travel","hashtags");
+        assert(listTemplates().some(r=>r.id===caption.id)&&listTemplates().some(r=>r.id===tags.id),"Template not persisted");
+        await reject(()=>storeTemplate("Invalid","not a hashtag","hashtags"),"Invalid hashtag accepted");
+        removeTemplate(caption.id);assert(!listTemplates().some(r=>r.id===caption.id),"Template not deleted");
+    });
+    await check("Social read model never fabricates engagement and preserves missing values",async()=>{
+        assert(socialRows(store().posts).length===0&&totalMetric([],"likes")===null,"Mock stats appeared");
+        // This in-memory fixture tests normalization only, never saved in user records.
+        const sample={...base,platforms:["threads"]};
+        const now=new Date().toISOString();
+        const post={status:"published",id:"normalize-only",values:sample,socialInsights:[{source:"official-api",platform:"threads",externalPostId:"abc",measuredAt:now,metrics:{likes:0,comments:2,shares:1,reach:100},url:"https://www.threads.com/example",comments:[{id:"1",text:"Price?",username:"test",createdAt:now}]}]};
+        const [row]=socialRows([post]);
+        assert(row.metrics.likes===0&&row.metrics.views===null&&row.rate===3&&row.comments.length===1,"Metric normalization wrong");
+        assert(socialRows([{...post,status:"draft"}]).length===0&&platformUrl("https://threads.com.evil.test","threads")==="","Unverified record or unsafe URL accepted");
+        assert(engagementRate({likes:1,comments:1,shares:null,reach:100})===null,"Incomplete rate calculated");
+        const history=followerHistories([{source:"official-api",platform:"threads",accountId:"account",measuredAt:"2026-01-01T00:00:00Z",followers:10},{source:"official-api",platform:"threads",accountId:"account",measuredAt:"2026-01-02T00:00:00Z",followers:13}]);
+        assert(history[0].current===13&&history[0].change===3&&history[0].points.length===2,"Follower trend incorrect");
+        assert(postingTimes([{...row,publishedAt:"2026-01-01T06:00:00Z"}],"threads").length===0,"Insufficient sample produced suggestion");
+    });
+    await check("Pause preference and five-account settings round trip",async()=>{
+        const settings=useSettingsStore.getState();
+        settings.save({...settings.values,threads:"@integration-threads",x:"@integration-x",publishingPaused:true,analyticsInterval:"24 hours"});
+        settings.reload();const values=useSettingsStore.getState().values;
+        assert(values.threads==="@integration-threads"&&values.x==="@integration-x"&&values.publishingPaused&&values.analyticsInterval==="24 hours","New preferences lost");
+        assert(queueState({status:"approved",values:{platforms:["facebook"]}},values.publishingPaused).includes("Paused"),"Pause not reflected");
+        settings.save({...values,publishingPaused:false});
     });
 } catch(error) {
     results.push({name:"Test preflight",ok:false,error:String(error.stack||error)});

@@ -68,3 +68,25 @@ export async function mutatePosts(expected, transform) {
         }
     }); } finally { db.close(); }
 }
+
+/** Insert a recurrence batch only if the source snapshot is still current.
+ * Store.add rejects an existing occurrence ID and aborts the whole batch. */
+export async function insertRepeats(expected, records) {
+    const db=await openDatabase();
+    try {
+        return await new Promise((resolve,reject)=>{
+            const tx=db.transaction("posts","readwrite"),store=tx.objectStore("posts");
+            let failure;
+            tx.oncomplete=()=>resolve(records);
+            tx.onabort=()=>reject(failure||tx.error||new Error("Repeat batch aborted."));
+            const request=store.get(expected.id);
+            request.onsuccess=()=>{
+                const p=request.result;
+                if(!p||p.updatedAt!==expected.updatedAt||p.status!==expected.status||p.scheduledAt!==expected.scheduledAt){
+                    failure=new Error("Source post changed. Refresh and retry.");tx.abort();return;
+                }
+                try {for(const record of records)store.add(record);} catch(e){failure=e;tx.abort();}
+            };
+        });
+    }finally{db.close();}
+}

@@ -14,6 +14,8 @@ import {
     Settings,
     ClipboardCheck,
     ChartNoAxesCombined,
+    FolderKanban,
+    ListChecks,
 } from "lucide-react";
 
 // Official application navigation
@@ -43,6 +45,8 @@ export const navigationItems = [
         path: "/manage-posts",
         icon: Layers,
     },
+    {title:"Campaigns",path:"/campaigns",icon:FolderKanban},
+    {title:"Publishing Queue",path:"/publishing-queue",icon:ListChecks},
     { title: "Approval Center", path: "/approval-center", icon: ClipboardCheck },
     { title: "Analytics & Reporting", path: "/analytics", icon: ChartNoAxesCombined },
     {

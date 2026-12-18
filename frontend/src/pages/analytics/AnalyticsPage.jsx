@@ -1,7 +1,8 @@
 /** Step 13: local content and approval reporting; external engagement is unavailable. */
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Paper, Typography, TextField, MenuItem, CircularProgress, Table, TableHead, TableBody, TableRow, TableCell, TableContainer } from '@mui/material';
+import { Alert, Box, Button, Paper, Typography, TextField, MenuItem, CircularProgress, Table, TableHead, TableBody, TableRow, TableCell, TableContainer, Tabs, Tab } from '@mui/material';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import SocialEngagement from './SocialEngagement';
 import usePostStore from '../../stores/usePostStore';
 import { day, summarize, csv, statusLabels, platformLabels } from '../../utils/analytics';
 const palette=['#94A3B8','#D4AF37','#15803D','#DC2626','#2563EB','#0B1D36','#9333EA','#64748B'];
@@ -11,7 +12,7 @@ function Distribution({title,data,pie=false}) {
     const nonzero=data.filter(d=>d.value>0);
     return <Paper variant="outlined" sx={panel}><Typography variant="h6">{title}</Typography>{nonzero.length ? <Box sx={{height:230,minWidth:0}}><ResponsiveContainer width="100%" height="100%">{pie ? <PieChart><Pie data={data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={80}>{data.map((d,i)=><Cell key={d.name} fill={palette[i%palette.length]}/>)}</Pie><Tooltip/></PieChart> : <BarChart data={data} margin={{bottom:20}}><XAxis dataKey="name" tick={{fontSize:10}} interval={0}/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey="value" fill="#D4AF37"/></BarChart>}</ResponsiveContainer></Box> : <Typography color="text.secondary" sx={{py:5,textAlign:'center'}}>No matching records.</Typography>}{data.map((d,i)=><Box key={d.name} sx={{display:'flex',alignItems:'center',gap:1,py:0.4}}><Box sx={{width:9,height:9,borderRadius:'50%',bgcolor:pie?palette[i%palette.length]:'#D4AF37'}}/><Typography variant="body2" sx={{flex:1}}>{d.name}</Typography><Typography variant="body2">{d.value}</Typography></Box>)}</Paper>;
 }
-export default function AnalyticsPage() {
+function LocalAnalytics() {
     const posts=usePostStore(s=>s.posts), load=usePostStore(s=>s.load), storeError=usePostStore(s=>s.error);
     const [range,setRange]=useState(()=>({from:day(Date.now()-29*86400000),to:day(Date.now())}));
     const [platform,setPlatform]=useState('all');
@@ -45,5 +46,14 @@ export default function AnalyticsPage() {
             <Paper variant="outlined" sx={panel}><Typography variant="h6">Social media engagement</Typography><Alert severity="info" sx={{my:2}}>Actual engagement requires social media API integration. No simulated metrics.</Alert><Box sx={{display:'grid',gridTemplateColumns:{xs:'repeat(2,1fr)',md:'repeat(4,1fr)'},gap:2}}>{['Likes','Comments','Shares','Clicks','Impressions','Followers','Click-through rate','Reach'].map(label=><Metric key={label} label={label} value="—"/>)}</Box></Paper>
             <Paper variant="outlined" sx={panel}><Typography variant="h6">Top-performing content</Typography><Typography color="text.secondary" sx={{py:3}}>Performance rankings are unavailable until real engagement data is connected.</Typography></Paper>
         </>}
+    </Box>;
+}
+
+/** Preserve the original local reporting view and add explicitly read-only social analytics. */
+export default function AnalyticsPage(){
+    const [tab,setTab]=useState(0);
+    return <Box sx={{display:"grid",gap:2,minWidth:0,"@media print":{"& .analytics-controls":{display:"none"}}}}>
+        <Paper variant="outlined" sx={{borderRadius:3,minWidth:0}} className="analytics-controls"><Tabs value={tab} onChange={(_,v)=>setTab(v)} variant="scrollable" scrollButtons="auto"><Tab label="Content & approvals"/><Tab label="Social media insights"/></Tabs></Paper>
+        {tab===0?<LocalAnalytics/>:<SocialEngagement/>}
     </Box>;
 }

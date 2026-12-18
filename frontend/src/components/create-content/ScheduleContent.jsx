@@ -21,6 +21,7 @@
 import { useEffect, useState } from "react";
 import { useController, useWatch } from "react-hook-form";
 import { dubaiToday, validateSchedule } from "../../utils/scheduleUtils";
+import { PLATFORM_LABELS } from "../../constants/platforms";
 import { getContentTypeLabel } from "../../constants/contentTypes";
 
 import {
@@ -339,7 +340,7 @@ export default function ScheduleContent({ control }) {
                     <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>Publishing Summary</Typography>
                     <Typography variant="body2">Title: {values.title || "Untitled"}</Typography>
                     <Typography variant="body2">Type: {getContentTypeLabel(values.contentType)}</Typography>
-                    <Typography variant="body2">Platforms: {(values.platforms || []).map(id => id === "tiktok" ? "TikTok" : id.charAt(0).toUpperCase() + id.slice(1)).join(", ") || "None"}</Typography>
+                    <Typography variant="body2">Platforms: {(values.platforms || []).map(id => PLATFORM_LABELS[id] || id).join(", ") || "None"}</Typography>
                     <Typography variant="body2">Media: {values.media?.length || 0} file(s)</Typography>
                     <Typography variant="body2">{later ? `${date.value || "Select date"} · ${time.value || "Select time"} (Dubai time)` : "Publish after approval"}</Typography>
                 </Box>
@@ -351,7 +352,7 @@ export default function ScheduleContent({ control }) {
                         borderRadius: "8px",
                     }}
                 >
-                    {error ? "Complete a valid publishing schedule." : "Schedule is valid. Review your content before submitting for approval."}
+                    {error ? error.message : "Schedule is valid. Review your content before submitting for approval."}
                 </Alert>
 
             </Box>

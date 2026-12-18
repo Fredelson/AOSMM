@@ -4,7 +4,8 @@ export function day(value) {
     return Number.isFinite(ms) ? new Date(ms + 14400000).toISOString().slice(0,10) : '';
 }
 export const statusLabels = {draft:'Draft',pendingApproval:'Pending approval',approved:'Approved',rejected:'Rejected',scheduled:'Scheduled',published:'Published',failed:'Failed'};
-export const platformLabels = {facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok'};
+import { PLATFORM_LABELS } from '../constants/platforms';
+export const platformLabels = PLATFORM_LABELS;
 export function summarize(posts, from, to, platform) {
     const inRange = value => { const date = day(value); return Boolean(date && (!from || date >= from) && (!to || date <= to)); };
     const eligible = posts.filter(p => platform === 'all' || p.values?.platforms?.includes(platform));

@@ -3,7 +3,7 @@
  * Never touches the normal browser profile, normal app port or real saved records.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -11,7 +11,7 @@ import { createServer } from "node:net";
 import process from "node:process";
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const profile=mkdtempSync(join(tmpdir(),"aosmm-step14-test-"));
+const profile=mkdtempSync(join(tmpdir(),"aosmm-step15-test-"));
 const children=[];
 let ws;
 const failures=[];
@@ -97,13 +97,17 @@ try{
         const message=JSON.parse(event.data);
         const p=pending.get(message.id);
         if(p){clearTimeout(p.timer);pending.delete(message.id);message.error?p.reject(Error(message.error.message)):p.resolve(message.result);}
+        if(message.method==="Runtime.consoleAPICalled"&&["warning","error"].includes(message.params.type)){
+            const line=message.params.args.map(arg=>arg.value||arg.description||"").join(" ");
+            if(line.includes("React does not recognize")||line.includes("Invalid DOM property"))errors.push(line);
+        }
         if(message.method==="Runtime.exceptionThrown")errors.push(message.params.exceptionDetails.exception?.description||message.params.exceptionDetails.text);
     });
     await command("Runtime.enable");await command("Page.enable");
     await visit("/tests/integration.html?token="+token);
     const tests=await until(()=>evaluate("window.__AOSMM_TEST_RESULTS__"),"IndexedDB and workflow checks",90000);
     for(const result of tests.results){console.log(result.ok?"PASS":"FAIL",result.name);if(!result.ok)failures.push(result.name+": "+result.error);}
-    assert(tests.results.length===8,"Incomplete repository test run");
+    assert(tests.results.length===15,"Incomplete repository test run");
     assert(tests.results.every(r=>r.ok),"Repository checks failed");
     const fixture=tests.fixture;
     await check("Dashboard shows persisted counts, title, configured handle and no sample data",async()=>{
@@ -165,9 +169,33 @@ try{
         await until(()=>evaluate("document.querySelector('#step14-peer')?.contentDocument?.querySelector('tbody')?.innerText.includes('Approved')"),"peer updated approval");
         await evaluate("document.querySelector('#step14-peer').remove();true");
     });
+    await check("Campaign grouping opens real saved matching posts",async()=>{
+        await visit("/campaigns");await has("Dubai winter");await click("View posts");await has("Campaign: Dubai winter");await has("Five channel campaign");
+    });
+    await check("Publishing queue pause setting persists without external job",async()=>{
+        await visit("/publishing-queue");await has("No external publishing worker");await click("Pause future publishing");await has("Future publishing pause preference is enabled");await click("Resume preference");await has("Publishing still requires manual approval");
+    });
+    await check("Five-account settings and unavailable social data interface",async()=>{
+        await visit("/settings?tab=social-accounts");await has("Threads account");await has("X (Twitter) account");await has("Paid API disabled");
+        await visit("/analytics");await has("Social media insights");await click("Social media insights");await has("No verified API snapshots");await has("N/A");await click("Comments");await has("No actual comment records");await click("Growth & performance");await has("Followers: N/A");if(process.env.AOSMM_REVIEW_SCREENSHOT){const shot=await command("Page.captureScreenshot",{format:"png"});writeFileSync(process.env.AOSMM_REVIEW_SCREENSHOT,Buffer.from(shot.data,"base64"));}
+    });
+    await check("Campaign create wizard has five selectable social channels and templates",async()=>{
+        await visit("/create-content");await has("Caption & hashtag library");await click("Caption & hashtag library");await has("Travel tags");await click("Close");
+        await until(()=>evaluate(`(()=>{const input=document.querySelector('input[name="title"]');if(!input)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Five platform wizard');input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`),"title field");
+        await click("Next Step");await has("Threads");await has("X (Twitter)");
+        await until(()=>evaluate(`(()=>{const b=document.querySelector('input[aria-label="Select Threads"]');if(!b||b.disabled||!b.getClientRects().length)return false;b.click();return true;})()`),"select Threads");
+        await has("Threads caption override");
+    });
+    await check("Bulk schedule and recurrence dialog render real dates and approval guard",async()=>{
+        await visit("/manage-posts?postId="+encodeURIComponent(fixture.campaignPost));await has("Five channel campaign");
+        await until(()=>evaluate(`(()=>{const b=document.querySelector('input[aria-label="Select Five channel campaign"]');if(!b||b.disabled)return false;b.click();return true;})()`),"select actual campaign post");
+        await click("Bulk schedule");await has("Bulk schedule selected posts");await has("All selected changes commit together");await click("Cancel");
+        await click("Repeat");await has("Create recurring drafts");await has("No approval is copied");
+        await click("Cancel");
+    });
     await check("Desktop and mobile app mount without page-level horizontal overflow",async()=>{
         await command("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
-        for(const path of ["/dashboard","/create-content","/calendar","/media-library","/manage-posts","/approval-center","/analytics","/settings"]){
+        for(const path of ["/dashboard","/create-content","/calendar","/media-library","/manage-posts","/approval-center","/analytics","/settings","/campaigns","/publishing-queue"]){
             await visit(path);await until(()=>evaluate("!!document.querySelector('main') && document.querySelector('main').innerText.length>10"),"mobile "+path);
             await sleep(300);
             const dimensions=await evaluate("({viewport:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth})");
@@ -184,4 +212,4 @@ finally{
     try{rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}catch(e){console.warn("Temporary test profile cleanup:",e.message);}
 }
 if(failures.length){console.error("\nFAILED TESTS\n"+failures.join("\n"));for(const item of children)console.error(item.output.slice(-4000));process.exitCode=1;}
-else console.log("\nAll Step 14 browser and workflow checks passed (disposable test profile).");
+else console.log("\nAll Step 15 browser and workflow checks passed (disposable test profile).");

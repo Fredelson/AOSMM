@@ -2,8 +2,9 @@
  * Existing IndexedDB names, IDs, values, files and history are preserved.
  */
 import { create } from "zustand";
-import { readPosts, writePost, updatePostSchedule, mutatePosts } from "../utils/postDatabase";
+import { readPosts, writePost, updatePostSchedule, mutatePosts, insertRepeats } from "../utils/postDatabase";
 import { createContentSchema } from "../schemas/createContentSchema";
+import { recurrenceRecords, assertSchedule } from "../utils/planning";
 import { scheduleInstant } from "../utils/scheduleUtils";
 import { transition, nextPostTimestamp } from "../utils/postWorkflow";
 import { announce } from "../utils/localSync";
@@ -45,11 +46,18 @@ const usePostStore = create((set) => {
             set(state => ({posts:state.posts.flatMap(p=>changed.has(p.id) ? (changed.get(p.id) ? [changed.get(p.id)] : []) : [p])}));
             await committed();
         }),
+        repeat: (expected,date,time,count,interval) => serialize(async()=>{
+            const records=recurrenceRecords(expected,date,time,count,interval);
+            await insertRepeats(expected,records);
+            set(state=>({posts:[...state.posts,...records]}));
+            await committed();return records;
+        }),
         reschedule: (expected, date, time) => serialize(async () => {
             const post = await updatePostSchedule(expected.id, expected, current => {
                 const instant = scheduleInstant(date, time);
                 if (instant === null || instant <= Date.now()) throw new Error("Choose a future Dubai publishing time.");
                 if (!["draft", "pendingApproval", "approved", "scheduled"].includes(current.status)) throw new Error("This post cannot be rescheduled.");
+                assertSchedule({...current.values,scheduleMode:"later",scheduleDate:date,scheduleTime:time});
                 const status = current.status === "draft" ? "draft" : "pendingApproval";
                 const now = nextPostTimestamp(current);
                 return { ...current, status, approvalHistory: [...(current.approvalHistory || []), { action: "reschedule", at: now, from: current.status, to: status, reason: "" }],

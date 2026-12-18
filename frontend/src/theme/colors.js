@@ -51,5 +51,7 @@ export const colors = {
         facebook: "#1877F2",
         instagram: "#E4405F",
         tiktok: "#000000",
+        threads: "#151515",
+        x: "#111827",
     },
 };

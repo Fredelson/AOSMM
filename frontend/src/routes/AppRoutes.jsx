@@ -7,6 +7,8 @@ import CalendarPage from "../pages/calendar/CalendarPage";
 import MediaLibraryPage from "../pages/media-library/MediaLibraryPage";
 import ManagePostsPage from "../pages/manage-posts/ManagePostsPage";
 import SettingsPage from "../pages/settings/SettingsPage";
+import CampaignsPage from "../pages/planning/CampaignsPage";
+import PublishingQueuePage from "../pages/planning/PublishingQueuePage";
 import AnalyticsPage from "../pages/analytics/AnalyticsPage";
 
 // A fresh navigation intent (including query-only changes) initializes the target page.
@@ -24,6 +26,8 @@ export default function AppRoutes() {
             <Route path="/media-library" element={<RoutedPage Page={MediaLibraryPage}/>}/>
             <Route path="/manage-posts" element={<RoutedPage Page={ManagePostsPage}/>}/>
             <Route path="/approval-center" element={<RoutedPage Page={ManagePostsPage} approvalOnly/>}/>
+            <Route path="/campaigns" element={<CampaignsPage/>}/>
+            <Route path="/publishing-queue" element={<PublishingQueuePage/>}/>
             <Route path="/analytics" element={<AnalyticsPage/>}/>
             <Route path="/settings" element={<RoutedPage Page={SettingsPage}/>}/>
             <Route path="*" element={<Navigate to="/dashboard" replace/>}/>

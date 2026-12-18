@@ -145,6 +145,7 @@ export default function CreateContentPage() {
         trigger,
         getValues,
         reset,
+        setValue,
 
         formState: {
             isValidating,
@@ -155,6 +156,7 @@ export default function CreateContentPage() {
     const posts = usePostStore(state => state.posts);
     const load = usePostStore(state => state.load);
     const save = usePostStore(state => state.save);
+    useEffect(()=>{if(typeof navigationState?.campaign==="string")setValue("campaign",navigationState.campaign.slice(0,100));},[navigationState,setValue]);
     const [draftRecord, setDraftRecord] = useState(null);
     const [busy, setBusy] = useState(false);
     const [review, setReview] = useState(null);
@@ -194,7 +196,7 @@ export default function CreateContentPage() {
     const restoreDraft = post => {
         if (navigationLock.current) return;
         if (!window.confirm("Replace the current editor with this saved draft? Unsaved changes will be lost.")) return;
-        reset(post.values);
+        reset({...DEFAULT_CONTENT_FORM_VALUES,...post.values});
         setDraftRecord(post);
         setActiveStep(WIZARD_STEPS.CONTENT);
         toast.success("Draft restored.");

@@ -6,7 +6,7 @@ import { Image, Video, FileText } from "lucide-react";
 import SocialPlatformIcon from "../common/SocialPlatformIcon";
 
 // A single-platform tint; neutral gold for multi-platform posts.
-const tints = { facebook: "#EAF3FF", instagram: "#FCEAF1", tiktok: "#F1F5F9" };
+import { PLATFORM_BY_ID } from "../../constants/platforms";
 
 // Each mounted preview owns its URL and releases it when replaced or removed.
 function MediaPreview({ file, count }) {
@@ -35,7 +35,7 @@ export default function CalendarEventCard({ info, compact }) {
     // Prefer a real image; video-only records use an indicator, not a fake flyer.
     const file = media.find(item => item?.type?.startsWith("image/")) || media[0];
     const statusLabel = status === "pendingApproval" ? "Pending approval" : status ? status[0].toUpperCase() + status.slice(1) : "Unknown";
-    const background = status === "draft" ? "#F1F5F9" : uniquePlatforms.length === 1 ? tints[uniquePlatforms[0]] || "#FFF6DC" : "#FFF6DC";
+    const background = status === "draft" ? "#F1F5F9" : uniquePlatforms.length === 1 ? PLATFORM_BY_ID[uniquePlatforms[0]]?.tint || "#FFF6DC" : "#FFF6DC";
     return <Box title={`${contentTitle} · ${info.timeText} · ${statusLabel}`} sx={{ bgcolor: background, color: "#172B4D", borderRadius: "5px", p: 0.5, minWidth: 0, overflow: "hidden", borderLeft: "2px solid", borderColor: status === "draft" ? "#94A3B8" : "#D4AF37", height: compact ? "100%" : "auto" }}>
         {/* Month cards show the flyer; short time-grid events prioritize text. */}
         {!compact && <MediaPreview file={file} count={media.length}/>}

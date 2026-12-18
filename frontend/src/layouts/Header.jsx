@@ -43,6 +43,8 @@ import { navigationItems } from "../constants/navigation";
 
 // Centralized page descriptions
 const pageDescriptions = {
+    "/campaigns":"Organize content by promotional campaign.",
+    "/publishing-queue":"Review publishing readiness and local schedule records.",
     "/analytics": "Monitor saved content and recorded approval decisions.",
     "/approval-center": "Review and approve content before publishing.",
     "/dashboard":

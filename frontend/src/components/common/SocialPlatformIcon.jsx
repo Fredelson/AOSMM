@@ -22,6 +22,7 @@ import {
     FaLinkedin,
 } from "react-icons/fa";
 
+import { FaThreads, FaXTwitter } from "react-icons/fa6";
 import { Globe } from "lucide-react";
 
 /**
@@ -46,6 +47,8 @@ const PLATFORM_CONFIG = {
         color: "#111827",
     },
 
+    threads: {label:"Threads", icon:FaThreads, color:"#151515"},
+    x: {label:"X (Twitter)", icon:FaXTwitter, color:"#111827"},
     whatsapp: {
         label: "WhatsApp",
         icon: FaWhatsapp,
@@ -74,9 +77,8 @@ function SocialPlatformIcon({
     showTooltip = true,
 }) {
     // Normalize the platform name
-    const platformKey = String(
-        platform || ""
-    ).toLowerCase();
+    const raw = String(platform || "").toLowerCase();
+    const platformKey = ["x (twitter)","twitter"].includes(raw) ? "x" : raw;
 
     // Retrieve platform configuration
     const config =

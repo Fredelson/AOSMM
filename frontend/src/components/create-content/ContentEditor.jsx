@@ -33,6 +33,9 @@ import {
 
 // React Hook Form controller.
 import { useState } from "react";
+import PlanningFields from "./PlanningFields";
+import TemplateLibrary from "./TemplateLibrary";
+import MediaPreflight from "./MediaPreflight";
 import AiCaptionDialog from "./AiCaptionDialog";
 
 import { Controller, useController } from "react-hook-form";
@@ -256,6 +259,7 @@ export default function ContentEditor({
 
                     {/* Controlled caption input. */}
                     <CaptionField control={control} />
+                    <TemplateLibrary caption={captionField.value||""} onApply={captionField.onChange}/>
 
                     {/* Step 7.9: subscribe to the same caption form value. */}
                     <CaptionCharacterCounter control={control} />
@@ -264,6 +268,7 @@ export default function ContentEditor({
 
             </Box>
 
+            <Box sx={{p:2.5,display:"grid",gap:2}}><PlanningFields control={control}/><MediaPreflight control={control}/></Box>
             {assistantOpen && (
                 <AiCaptionDialog
                     title={getValues("title")}

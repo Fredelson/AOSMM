@@ -4,7 +4,7 @@ export const defaults = {
     companyName: branding.companyName, email: branding.companyEmail, website: branding.website,
     phone: branding.phone, landline: branding.landline, location: branding.location, logo: "",
     primary: "#0B1D36", secondary: "#D4AF37", background: "#F5F7FA",
-    facebook: "", instagram: "", tiktok: "", aiUrl: "http://localhost:11434", model: "",
+    facebook: "", instagram: "", tiktok: "", threads: "", x: "", publishingPaused: false, analyticsInterval: "6 hours", aiUrl: "http://localhost:11434", model: "",
     tone: "Professional and engaging", language: "English", hashtags: true,
     calendarView: "month", dateFormat: "DD/MM/YYYY", approvalAlerts: true,
     reminders: true, failureAlerts: true,
@@ -21,6 +21,7 @@ export function validateSettings(v) {
     for (const field of ["primary", "secondary", "background"]) if (!/^#[0-9a-f]{6}$/i.test(v[field])) throw new Error("Colors must use six-digit HEX codes.");
     if (v.logo && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v.logo) || v.logo.length > 1500000)) throw new Error("Invalid or oversized logo.");
     if (!["month", "week", "day"].includes(v.calendarView)) throw new Error("Invalid calendar view.");
+    if (!["1 hour","6 hours","24 hours"].includes(v.analyticsInterval) || typeof v.publishingPaused !== "boolean") throw new Error("Invalid automation preferences.");
     return v;
 }
 export function loadSettings() {

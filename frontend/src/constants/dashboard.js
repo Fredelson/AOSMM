@@ -25,6 +25,8 @@ export const PLATFORM = {
     FACEBOOK: "facebook",
     INSTAGRAM: "instagram",
     TIKTOK: "tiktok",
+    THREADS: "threads",
+    X: "x",
     WHATSAPP: "whatsapp",
 };
 
@@ -135,6 +137,8 @@ export const PLATFORM_CONFIG = {
         color: "#000000",
     },
 
+    threads: {name:"Threads",color:"#151515"},
+    x: {name:"X (Twitter)",color:"#111827"},
     whatsapp: {
         name: "WhatsApp Business",
         color: "#25D366",

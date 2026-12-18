@@ -1,10 +1,6 @@
 /** Step 8.11: read-only monthly counts from Dubai wall-clock calendar events. */
-export const SUMMARY_PLATFORMS = [
-    { id: "facebook", name: "Facebook", color: "#1877F2" },
-    { id: "instagram", name: "Instagram", color: "#E1306C" },
-    { id: "tiktok", name: "TikTok", color: "#171717" },
-];
-
+import { PLATFORMS } from "../constants/platforms";
+export const SUMMARY_PLATFORMS = PLATFORMS;
 export function calendarStatistics(events, monthKey) {
     // Calendar event starts already represent Dubai wall time. Never shift again.
     const unique = new Map();

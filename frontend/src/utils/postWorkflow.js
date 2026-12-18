@@ -1,6 +1,6 @@
 /** Shared local approval rules; never claim actual publishing. */
 import { createContentSchema } from "../schemas/createContentSchema";
-import { scheduleInstant } from "./scheduleUtils";
+import { scheduleInstant, validateSchedule } from "./scheduleUtils";
 export const labels = {draft:"Draft",pendingApproval:"Pending approval",approved:"Approved",rejected:"Rejected",scheduled:"Scheduled",published:"Published",failed:"Failed"};
 export const editable = p => ["draft","pendingApproval","approved","scheduled","rejected","failed"].includes(p.status);
 // A monotonic timestamp is also the optimistic concurrency token.
@@ -29,6 +29,15 @@ export function transition(p, action, values) {
         createContentSchema.parse(p.values);
         const instant = p.values.scheduleMode === "later" ? scheduleInstant(p.values.scheduleDate, p.values.scheduleTime) : null;
         return {...decision("pendingApproval"),scheduledAt:instant === null ? null : new Date(instant).toISOString()};
+    }
+    if (action === "bulkSchedule") {
+        if (!["draft","pendingApproval","approved","scheduled","rejected","failed"].includes(p.status)) throw Error("Cannot schedule this record.");
+        const slot=values?.slots?.[p.id];
+        if(!slot) throw Error("Schedule missing for selected post.");
+        const merged={...p.values,scheduleMode:"later",scheduleDate:slot.scheduleDate,scheduleTime:slot.scheduleTime};
+        const error=validateSchedule(merged);if(error)throw Error(error.message);
+        const data=createContentSchema.parse(merged);
+        return {...decision(p.status==="draft"?"draft":"pendingApproval"),values:data,scheduledAt:new Date(scheduleInstant(slot.scheduleDate,slot.scheduleTime)).toISOString()};
     }
     if (action === "edit") {
         // Incomplete drafts can still be edited; submission always validates the full form.

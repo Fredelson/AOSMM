@@ -2,11 +2,11 @@
 import { useState } from "react";
 import { Box, Button, Popover, TextField, MenuItem, Typography } from "@mui/material";
 import { Filter, ChevronDown } from "lucide-react";
-import { PLATFORM_IDS } from "../../constants/platforms";
+import { PLATFORMS } from "../../constants/platforms";
 import { CONTENT_TYPE_OPTIONS } from "../../constants/contentTypes";
 import { activeFilterCount, DEFAULT_FILTERS } from "../../utils/calendarFilters";
 
-const platforms = PLATFORM_IDS.map(id => ({ id, label: id === "tiktok" ? "TikTok" : id[0].toUpperCase() + id.slice(1) }));
+const platforms = PLATFORMS.map(p=>({id:p.id,label:p.name}));
 const statuses = [{ id: "draft", label: "Draft" }, { id: "pendingApproval", label: "Pending approval" }, { id: "approved", label: "Approved" }, { id: "rejected", label: "Rejected" }, { id: "scheduled", label: "Scheduled" }, { id: "published", label: "Published" }, { id: "failed", label: "Failed" }];
 
 export default function CalendarFilterControls({ filters, onChange }) {

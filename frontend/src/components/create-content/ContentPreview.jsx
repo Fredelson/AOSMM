@@ -3,9 +3,9 @@ import { useState } from "react";
 import useMediaObjectUrl from "../../hooks/useMediaObjectUrl";
 import { useWatch } from "react-hook-form";
 import { Avatar, Box, Paper, Typography, Tabs, Tab, Divider, IconButton } from "@mui/material";
-import FacebookIcon from "@mui/icons-material/Facebook";
-import InstagramIcon from "@mui/icons-material/Instagram";
-import MusicNoteIcon from "@mui/icons-material/MusicNote";
+import { PLATFORMS } from "../../constants/platforms";
+import SocialPlatformIcon from "../common/SocialPlatformIcon";
+import { platformCaption } from "../../utils/platformUtils";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import PublicOutlinedIcon from "@mui/icons-material/PublicOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
@@ -54,7 +54,7 @@ import useSettingsStore from "../../stores/useSettingsStore";
 export default function ContentPreview({ control }) {
     const settings = useSettingsStore(s => s.values);
     // Subscribe directly to the existing wizard form, including AI edits.
-    const caption = useWatch({ control, name: "caption" }) ?? "";
+    const values = useWatch({control});
     const media = useWatch({ control, name: "media" });
     const contentType = useWatch({ control, name: "contentType" }) ?? "post";
     const files = Array.isArray(media) ? media.filter(isBrowserFile) : [];
@@ -64,7 +64,8 @@ export default function ContentPreview({ control }) {
     const index = Math.max(0, files.findIndex(file => getFileKey(file) === selectedKey));
     const file = files[index];
     const vertical = platform === 2 || contentType !== "post";
-    const platformColor = [colors.social.facebook, colors.social.instagram, colors.social.tiktok][platform];
+    const platformColor = PLATFORMS[platform].color;
+    const caption = platformCaption(values,PLATFORMS[platform].id);
     const move = delta => setSelectedKey(getFileKey(files[(index + delta + files.length) % files.length]));
     const captionView = <Typography variant="body2" sx={{ px: 1.75, py: 1.25, fontSize: "0.8rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: caption ? colors.text.primary : colors.text.secondary }}>{caption || "Your caption will appear here."}</Typography>;
     return (
@@ -76,23 +77,21 @@ export default function ContentPreview({ control }) {
             <Divider />
             <Box sx={{ p: { xs: 2, sm: 2.5 } }}>
                 {/* Platform tabs are preview controls, not publishing selections. */}
-                <Tabs value={platform} onChange={(_, value) => setPlatform(value)} variant="fullWidth" aria-label="Social media preview platforms" sx={{ mb: 2.5, "& .MuiTabs-indicator": { bgcolor: colors.brand.gold }, "& .MuiTab-root": { minWidth: 0, px: 0.5, fontSize: "0.75rem", textTransform: "none" }, "& .Mui-selected": { color: `${platformColor} !important` } }}>
-                    <Tab icon={<FacebookIcon fontSize="small" />} label="Facebook" />
-                    <Tab icon={<InstagramIcon fontSize="small" />} label="Instagram" />
-                    <Tab icon={<MusicNoteIcon fontSize="small" />} label="TikTok" />
+                <Tabs value={platform} onChange={(_, value) => setPlatform(value)} variant="scrollable" scrollButtons="auto" aria-label="Social media preview platforms" sx={{ mb: 2.5, "& .MuiTabs-indicator": { bgcolor: colors.brand.gold }, "& .MuiTab-root": { minWidth: 0, px: 0.5, fontSize: "0.75rem", textTransform: "none" }, "& .Mui-selected": { color: `${platformColor} !important` } }}>
+                    {PLATFORMS.map(p=><Tab key={p.id} icon={<SocialPlatformIcon platform={p.id} showTooltip={false} size={19}/>} label={p.name}/>)}
                 </Tabs>
                 <Paper variant="outlined" sx={{ borderRadius: "10px", borderColor: colors.border.light, overflow: "hidden" }}>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, p: 1.75 }}>
                         <Avatar src={settings.logo || undefined} alt={settings.companyName} sx={{ width: 40, height: 40, bgcolor: colors.brand.navy, color: colors.brand.gold, fontSize: 14, fontWeight: 700 }}>AO</Avatar>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, fontSize: "0.8rem", overflowWrap: "anywhere" }}>{settings[["facebook","instagram","tiktok"][platform]] || settings.companyName}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700, fontSize: "0.8rem", overflowWrap: "anywhere" }}>{settings[PLATFORMS[platform].id] || settings.companyName}</Typography>
                             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}><Typography variant="caption" color="text.secondary">{contentType === "post" ? "Just now" : contentType === "reel" ? "Reel preview" : "Story preview"}</Typography>{platform === 0 && <PublicOutlinedIcon sx={{ fontSize: 12, color: colors.text.secondary }} />}</Box>
                         </Box>
                         <MoreHorizIcon color="action" />
                     </Box>
                     {platform === 0 && captionView}
                     {/* Remount when the file changes to reset playback and error state. */}
-                    <LocalMedia key={file ? getFileKey(file) : "empty"} file={file} vertical={vertical} />
+                    {(file || platform===1 || platform===2 || contentType!=="post") && <LocalMedia key={file ? getFileKey(file) : "empty"} file={file} vertical={vertical} />}
                     {files.length > 1 && <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1 }}>
                         <IconButton aria-label="Previous media" onClick={() => move(-1)}><ChevronLeftIcon /></IconButton>
                         <Typography variant="caption" color="text.secondary">{index + 1} / {files.length}</Typography>

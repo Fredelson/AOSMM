@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local installer locks
+.aosmm-step14.install.lock
+.aosmm-step15.install.lock

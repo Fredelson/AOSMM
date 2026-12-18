@@ -14,6 +14,12 @@ export function scheduleInstant(date, time) {
 
 /** Shared validation; recheck against the clock at submission in Step 7.13. */
 export function validateSchedule(values, now = Date.now()) {
+    // Expiration is inclusive through the selected Dubai calendar day.
+    if (values.expiresOn) {
+        if (scheduleInstant(values.expiresOn,"23:59") === null) return {field:"expiresOn",message:"Enter a valid promotion expiry date."};
+        if (values.expiresOn < dubaiToday(now)) return {field:"expiresOn",message:"This promotion has expired."};
+        if (values.scheduleMode === "later" && values.scheduleDate > values.expiresOn) return {field:"scheduleDate",message:"Publishing cannot be scheduled after the promotion expires."};
+    }
     if (values.scheduleMode === "afterApproval") return null;
     if (!values.scheduleDate) return { field: "scheduleDate", message: "Select a publishing date." };
     if (!values.scheduleTime) return { field: "scheduleTime", message: "Select a publishing time." };
