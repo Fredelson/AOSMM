@@ -39,3 +39,9 @@ The authenticated SQL-backed content/media workspace is documented in [Step 19 w
 
 ## Step 20 — Scheduling queue
 The SQL-backed approval-gated queue now plans one record per approved platform target. The local backend scans in persistent bounded batches; administrator pause/resume is shared across browsers. No external publishing or paid API access is enabled. See [Step 20 queue architecture and API](docs/step20-queue.md). Run `npm run verify` for offline verification; the Windows installer performs the authenticated live SQL checks.
+
+## Step 21: social account connectivity
+Version 0.21.0 adds a protected read-only Meta identity connector and
+encrypted local credential slots, with assisted manual publication
+preparation for TikTok and X. No external publishing is enabled. See
+[Step 21 architecture and account setup](docs/step21-social.md).

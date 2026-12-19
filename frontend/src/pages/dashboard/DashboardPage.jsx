@@ -14,12 +14,17 @@ import usePostStore from "../../stores/usePostStore";
 import useSettingsStore from "../../stores/useSettingsStore";
 import { dashboardMetrics, plannerRecords, timelineRecords } from "../../utils/dashboardRecords";
 import { planningAccounts } from "../../utils/accountConfiguration";
+import {useSocialConnections,healthLabels} from "../../hooks/useSocialConnections";
+import {useSession,isAdmin} from "../../auth/session";
 import useDubaiClock from "../../hooks/useDubaiClock";
 
 export default function DashboardPage() {
     const {posts,status,error,load} = usePostStore();
     const settings = useSettingsStore(s => s.values);
     const navigate = useNavigate();
+    const administrator=useSession(s=>isAdmin(s.user));
+    const social=useSocialConnections(administrator);
+    const accounts=planningAccounts(settings).map(a=>{const row=social.data?.items?.find(x=>x.platformId===a.id);return row&&row.status!=="DISCONNECTED"?{...a,accountName:row.displayName||a.accountName,status:healthLabels[row.status]||a.status}:a;});
     const now = useDubaiClock();
     const planner = useMemo(() => plannerRecords(posts), [posts]);
     const pending = posts.filter(p => p.status === "pendingApproval").length;
@@ -38,7 +43,7 @@ export default function DashboardPage() {
             </Stack>
             <Stack spacing={DASHBOARD_CONFIG.sectionGap} sx={{minWidth:0}}>
                 <PublishingTimeline activities={timelineRecords(planner,now)}/>
-                <ConnectedAccounts accounts={planningAccounts(settings)}/>
+                <ConnectedAccounts accounts={accounts}/>
             </Stack>
         </Box>
     </Stack>;

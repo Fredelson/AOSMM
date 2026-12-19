@@ -72,6 +72,7 @@ model SocialPlatform {
   displayName String @db.NVarChar(64)
   manualOnly Boolean @default(false)
   accounts SocialAccount[]
+  connection SocialConnection?
   targets PostTarget[]
 }
 
@@ -87,6 +88,19 @@ model SocialAccount {
   jobs PublicationJob[]
   @@unique([platformId,externalAccountId])
   @@unique([id,platformId])
+}
+
+// Encrypted local identity verification slots. Publishing jobs are still disabled.
+model SocialConnection {
+  platformId String @id @db.NVarChar(24)
+  externalAccountId String? @db.NVarChar(180)
+  displayName String? @db.NVarChar(180)
+  encryptedToken String? @db.NVarChar(Max)
+  status String @db.NVarChar(24)
+  version Int @default(1)
+  lastCheckedAt DateTime?
+  updatedAt DateTime @updatedAt
+  platform SocialPlatform @relation(fields:[platformId],references:[id],onDelete:NoAction,onUpdate:NoAction)
 }
 
 model MediaAsset {

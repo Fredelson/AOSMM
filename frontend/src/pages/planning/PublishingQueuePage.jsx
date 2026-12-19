@@ -1,13 +1,14 @@
 /** Server-owned approval-bound queue. No browser-only pause or simulated publishing. */
 import {useCallback,useEffect,useRef,useState} from "react";
-import {Alert,Box,Button,Chip,MenuItem,Paper,Stack,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,TextField,Typography} from "@mui/material";
+import {Alert,Box,Button,Chip,Dialog,DialogActions,DialogContent,DialogTitle,MenuItem,Paper,Stack,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,TextField,Typography} from "@mui/material";
 import {useNavigate} from "react-router-dom";
 import {api} from "../../auth/session";
 import SocialPlatformIcon from "../../components/common/SocialPlatformIcon";
-const labels={WAITING:"Waiting for schedule",DUE:"Due · connector required",PAUSED:"Paused",MANUAL_REQUIRED:"Manual publishing required",EXPIRED:"Promotion expired",INVALIDATED:"Revision invalidated"};
+const labels={WAITING:"Waiting for schedule",DUE:"Due · publishing worker required",PAUSED:"Paused",MANUAL_REQUIRED:"Manual publishing required",EXPIRED:"Promotion expired",INVALIDATED:"Revision invalidated"};
 const date=value=>value?new Intl.DateTimeFormat("en-AE",{timeZone:"Asia/Dubai",dateStyle:"medium",timeStyle:"short"}).format(new Date(value)):"—";
 export default function PublishingQueuePage(){
     const [data,setData]=useState(null),[cursor,setCursor]=useState(null),[filter,setFilter]=useState("all"),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+    const [manual,setManual]=useState(null),[manualNotice,setManualNotice]=useState("");
     const generation=useRef(0),navigate=useNavigate();
     const load=useCallback(async function loadPage(){
         const request=++generation.current;
@@ -27,9 +28,25 @@ export default function PublishingQueuePage(){
         catch(e){await load();setError(e.message);}
         finally{setBusy(false);}
     }
+    async function prepare(item){
+        setBusy(true);setManualNotice("");
+        try{setManual(await api("/queue/manual/"+encodeURIComponent(item.id),{method:"POST",body:{}}));}
+        catch(e){setError(e.message);}
+        finally{setBusy(false);}
+    }
+    async function download(asset){
+        try{
+            const blob=await api("/workspace/media/"+encodeURIComponent(asset.id)+"/file",{responseType:"blob"}),url=URL.createObjectURL(blob),anchor=document.createElement("a");
+            anchor.href=url;anchor.download=asset.name;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+        }catch(e){setManualNotice(e.message);}
+    }
+    async function copy(){
+        try{await navigator.clipboard.writeText(manual.caption);setManualNotice("Approved caption copied.");}
+        catch{setManualNotice("Select the caption text and copy it manually.");}
+    }
     const control=data?.control,visible=(data?.items||[]).filter(item=>filter==="all"||item.state===filter);
     return <Stack spacing={2} sx={{minWidth:0}}>
-        <Alert severity={control?.paused?"warning":"info"}>No external publishing worker is connected. Administrator approval is mandatory. Due records are not published; they wait for a supported connector, or manual publishing for X.</Alert>
+        <Alert severity={control?.paused?"warning":"info"}>No external publishing worker is connected. Administrator approval is mandatory. Due records are not published; they wait for the publishing worker, or assisted manual publishing for TikTok and X.</Alert>
         {error&&<Alert severity="error">{error}</Alert>}
         <Paper variant="outlined" sx={{p:2,borderRadius:3}}>
             <Stack direction="row" sx={{gap:1,flexWrap:"wrap",alignItems:"center"}}>
@@ -51,8 +68,19 @@ export default function PublishingQueuePage(){
                 <Button disabled={!data?.nextCursor||busy} onClick={()=>setCursor(data.nextCursor)}>Next page</Button>
             </Stack>
             <TableContainer><Table size="small" sx={{minWidth:850}}><TableHead><TableRow>{["Post","Platform","Approved revision","Due (Dubai)","Expiry (Dubai)","Readiness","Action"].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead>
-            <TableBody>{visible.map(p=><TableRow key={p.id}><TableCell>{p.title}</TableCell><TableCell><SocialPlatformIcon platform={p.platformId}/></TableCell><TableCell>{p.revisionNumber}</TableCell><TableCell>{date(p.dueAt)}</TableCell><TableCell>{date(p.expiresAt)}</TableCell><TableCell><Chip size="small" label={labels[p.state]||p.state}/></TableCell><TableCell><Button onClick={()=>navigate("/manage-posts?postId="+encodeURIComponent(p.postId))}>Open record</Button></TableCell></TableRow>)}</TableBody></Table></TableContainer>
+            <TableBody>{visible.map(p=><TableRow key={p.id}><TableCell>{p.title}</TableCell><TableCell><SocialPlatformIcon platform={p.platformId}/></TableCell><TableCell>{p.revisionNumber}</TableCell><TableCell>{date(p.dueAt)}</TableCell><TableCell>{date(p.expiresAt)}</TableCell><TableCell><Chip size="small" label={labels[p.state]||p.state}/></TableCell><TableCell><Button onClick={()=>navigate("/manage-posts?postId="+encodeURIComponent(p.postId))}>Open record</Button>{p.state==="MANUAL_REQUIRED"&&<Button disabled={busy} onClick={()=>void prepare(p)}>Prepare manual post</Button>}</TableCell></TableRow>)}</TableBody></Table></TableContainer>
             {!visible.length&&<Typography sx={{p:3,textAlign:"center"}} color="text.secondary">{data?"No matching queue records.":error?"Queue unavailable.":"Loading queue…"}</Typography>}
         </Paper>
+        <Dialog open={Boolean(manual)} onClose={()=>setManual(null)} maxWidth="sm" fullWidth>
+            {manual&&<><DialogTitle>Prepare {manual.platformId==="x"?"X":"TikTok"} post</DialogTitle><DialogContent><Stack spacing={2}>
+                <Alert severity="info">These are the approved revision files and caption checked at {date(manual.preparedAt)}. Nothing is published. Recheck the queue if approval, schedule or pause changes before you manually post.</Alert>
+                <Typography fontWeight={600}>{manual.title}</Typography>
+                <TextField label="Approved platform caption" multiline minRows={3} value={manual.caption} slotProps={{input:{readOnly:true}}}/>
+                <Button onClick={()=>void copy()}>Copy caption</Button>
+                {manual.media.map(asset=><Button key={asset.id} onClick={()=>void download(asset)} sx={{overflowWrap:"anywhere",whiteSpace:"normal"}}>Download {asset.name}</Button>)}
+                {manualNotice&&<Alert severity="info">{manualNotice}</Alert>}
+                <Button component="a" href={manual.platformId==="x"?"https://x.com/compose/post":"https://www.tiktok.com/upload"} target="_blank" rel="noopener noreferrer">Open official publishing site</Button>
+            </Stack></DialogContent><DialogActions><Button onClick={()=>setManual(null)}>Close</Button></DialogActions></>}
+        </Dialog>
     </Stack>;
 }

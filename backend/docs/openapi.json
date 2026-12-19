@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Alpha Omega Social Media Marketing Manager API",
-    "version": "0.20.0",
-    "description": "Step 20 durable approval-gated scheduling queue; external publishing disabled."
+    "version": "0.21.0",
+    "description": "Step 21 read-only official Meta identity verification with encrypted local credential slots and manual queue preparation."
   },
   "servers": [
     {
@@ -1672,6 +1672,312 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/social": {
+      "get": {
+        "summary": "List administrator account connection metadata without credentials",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator required"
+          },
+          "409": {
+            "description": "Stale or blocked state"
+          },
+          "422": {
+            "description": "Provider identity or credential mismatch"
+          },
+          "502": {
+            "description": "Provider unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/social/{platform}/connect": {
+      "post": {
+        "summary": "Verify expected account identity using a supplied authorized access token and store encrypted credential",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator required"
+          },
+          "409": {
+            "description": "Stale or blocked state"
+          },
+          "422": {
+            "description": "Provider identity or credential mismatch"
+          },
+          "502": {
+            "description": "Provider unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "facebook",
+                "instagram",
+                "threads"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "expectedIdentity": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "accessToken": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "format": "password",
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "version",
+                  "expectedIdentity",
+                  "accessToken"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/social/{platform}/recheck": {
+      "post": {
+        "summary": "Recheck current credential and update verification state",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator required"
+          },
+          "409": {
+            "description": "Stale or blocked state"
+          },
+          "422": {
+            "description": "Provider identity or credential mismatch"
+          },
+          "502": {
+            "description": "Provider unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "facebook",
+                "instagram",
+                "threads"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/social/{platform}/disconnect": {
+      "post": {
+        "summary": "Remove local credential; does not revoke provider authorization",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator required"
+          },
+          "409": {
+            "description": "Stale or blocked state"
+          },
+          "422": {
+            "description": "Provider identity or credential mismatch"
+          },
+          "502": {
+            "description": "Provider unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "facebook",
+                "instagram",
+                "threads"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue/manual/{targetId}": {
+      "post": {
+        "summary": "Prepare immutable approved, due, unexpired manual-channel caption and media list; does not publish",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator required"
+          },
+          "409": {
+            "description": "Stale or blocked state"
+          },
+          "422": {
+            "description": "Provider identity or credential mismatch"
+          },
+          "502": {
+            "description": "Provider unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
               }
             }
           }

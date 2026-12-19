@@ -120,6 +120,7 @@ try{
             if(url.pathname.endsWith("/auth/me"))return respond(200,user);
             if(url.pathname.endsWith("/admin/local-decisions"))return user.roles.includes("ADMINISTRATOR")?respond(200,JSON.parse(options.body).items.map(x=>({id:"browser-test-"+x.id,fingerprint:x.fingerprint}))):respond(403,null,{code:"FORBIDDEN",message:"Administrator required"});
             if(url.pathname.endsWith("/auth/logout")){sessionStorage.setItem("test-signedout","1");return respond(200,{signedOut:true});}
+            if(url.pathname.includes("/social"))return (await import("/tests/social-mock.js")).socialMock(url,options,user,respond);
             if(url.pathname.includes("/queue"))return (await import("/tests/queue-mock.js")).queueMock(url,options,user,respond);
             if(url.pathname.includes("/workspace/"))return (await import("/tests/workspace-mock.js")).workspaceMock(url,options,user,respond);
             if(url.pathname.endsWith("/admin/users"))return respond(200,[user]);
@@ -175,7 +176,7 @@ try{
         await visit("/analytics");await has("Content CSV");await has("Recorded approval decisions");await has("Performance rankings are unavailable");
     });
     await check("Settings deep link opens Social Accounts and saved handle",async()=>{
-        await visit("/settings?tab=social-accounts");await has("Save public account identifiers");await until(()=>evaluate("[...document.querySelectorAll('input')].some(i=>i.value==='@integration-fb')"),"saved handle");
+        await visit("/settings?tab=social-accounts");await has("Public handles remain local planning preferences");await until(()=>evaluate("[...document.querySelectorAll('input')].some(i=>i.value==='@integration-fb')"),"saved handle");
     });
     await check("Global search opens the exact saved post",async()=>{
         await visit("/dashboard");await has("Shared database records");
@@ -197,6 +198,20 @@ try{
     });
     await check("Server queue pause persists across reload without external job",async()=>{
         await visit("/publishing-queue");await has("No external publishing worker");await has("Queue active");await click("Pause queue");await has("Queue paused");await visit("/publishing-queue");await has("Queue paused");await click("Resume queue");await has("Queue active");
+    });
+    await check("Meta identity controls verify and disconnect without persisting browser access token",async()=>{
+        await visit("/settings?tab=social-accounts");await has("Verify and connect");
+        await until(()=>evaluate(`(()=>{const label=[...document.querySelectorAll('label')].find(x=>x.textContent.includes('Expected Facebook Page ID'));const identity=label&&document.getElementById(label.htmlFor);const password=document.querySelector('input[type=password]');if(!identity||!password||password.disabled)return false;for(const [input,value] of [[identity,'42'],[password,'AOSMM_BROWSER_TEST_FIXTURE_TOKEN']]){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));}return true})()`),"connection form");
+        await click("Verify and connect");await has("Fixture business");
+        assert(!await evaluate("JSON.stringify(localStorage).includes('AOSMM_BROWSER_TEST_FIXTURE_TOKEN')"),"Token persisted");
+        assert(!await evaluate("document.querySelector('input[type=password]')?.value"),"Token input retained");
+        await click("Disconnect locally");await has("Local credential removed");
+    });
+    await check("Manual queue preparation shows approved caption without claiming publication",async()=>{
+        await evaluate(`(async()=>{const m=await import('/src/stores/usePostStore.js');const s=m.default.getState();await s.load();const prior=s.posts.find(p=>p.values.title==='After approval only');if(!prior)throw Error('Missing fixture');const p=await s.save({...prior.values,title:'Manual X approval fixture',platforms:['x'],platformCaptions:{x:'Approved manual caption'},media:[]},'pendingApproval');await s.mutate([p],'approve');})()`);
+        await visit("/publishing-queue");await has("Prepare manual post");await click("Prepare manual post");await has("Nothing is published");await has("Approved platform caption");
+        assert(await evaluate("document.querySelector('[role=dialog] textarea').value==='Approved manual caption'"),"Approved platform override mismatch");
+        await click("Close");
     });
     await check("Five-account settings and unavailable social data interface",async()=>{
         await visit("/settings?tab=social-accounts");await has("Threads account");await has("X (Twitter) account");await has("Paid API disabled");
@@ -244,4 +259,4 @@ finally{
     try{rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}catch(e){console.warn("Temporary test profile cleanup:",e.message);}
 }
 if(failures.length){console.error("\nFAILED TESTS\n"+failures.join("\n"));for(const item of children)console.error(item.output.slice(-4000));process.exitCode=1;}
-else console.log("\nAll Step 20 browser and workflow checks passed (disposable test profile).");
+else console.log("\nAll Step 21 browser and workflow checks passed (disposable test profile).");

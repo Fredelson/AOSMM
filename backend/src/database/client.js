@@ -28,7 +28,7 @@ export function createDatabase(config = databaseConfig()) {
             const details = await prisma.$queryRaw`SELECT DB_NAME() AS databaseName`;
             const rows = await prisma.socialPlatform.findMany({select:{id:true},orderBy:{id:'asc'}});
             // Auth readiness also verifies the newly granted table and schema when configured.
-            if(process.env.AOSMM_AUTH_KEY){await prisma.user.findFirst({select:{id:true,failedLoginCount:true}});await prisma.post.findFirst({select:{id:true,workspaceVersion:true}});const c=await prisma.queueControl.findUnique({where:{id:"global"},select:{id:true}});if(!c)return "schema_not_ready";}
+            if(process.env.AOSMM_AUTH_KEY){await prisma.user.findFirst({select:{id:true,failedLoginCount:true}});await prisma.post.findFirst({select:{id:true,workspaceVersion:true}});const c=await prisma.queueControl.findUnique({where:{id:"global"},select:{id:true}});if(!c)return "schema_not_ready";const slots=await prisma.socialConnection.count();if(slots!==3)return "schema_not_ready";}
             return details[0]?.databaseName === 'AOSMM' &&
                 JSON.stringify(rows.map(r=>r.id))===JSON.stringify(expectedPlatforms) ? 'connected' : 'schema_not_ready';
         } catch {

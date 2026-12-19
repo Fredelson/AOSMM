@@ -15,3 +15,11 @@ Posts and media now use the protected SQL workspace API; the existing navy/gold 
 
 ## Step 20
 Publishing Queue reads the server-owned durable planning records and shared administrator pause status, not the old local preference. The existing navy-and-gold interface is retained. Page labels distinguish due, waiting, paused, expired, invalidated and manual X targets; none imply actual external publishing. Dashboard and workspace records continue using Step 19 APIs.
+
+## Step 21: Social Accounts
+The administrator's Settings > Social Accounts page displays verified
+Facebook, Instagram and Threads identity metadata and protected connect,
+recheck, disconnect controls. Public planning handles are kept separately.
+The Publishing Queue offers due approved X/TikTok targets a manual handoff
+with caption/media, never automatic publication or a fake published status.
+See backend/docs/step21-social.md for account setup and limitations.

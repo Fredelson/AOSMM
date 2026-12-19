@@ -29,7 +29,10 @@ function memory(posts){
         queuePlan:{
             updateMany:async({where,data})=>{const rows=s.plans.filter(r=>where.targetId?r.targetId===where.targetId&&r.state===where.state:
                 pFor(r)?.id===where.target.revision.postId&&!where.state.notIn.includes(r.state)&&(!where.revisionId||r.revisionId!==where.revisionId.not));rows.forEach(r=>{dataUpdate(r,data);r.updatedAt=now;});return {count:rows.length};},
-            findUnique:async({where})=>s.plans.find(r=>r.targetId===where.targetId)||null,
+            findUnique:async({where,include})=>{const r=s.plans.find(r=>r.targetId===where.targetId);if(!r||!include)return r||null;
+                const p=pFor(r),v=p.revisions.find(x=>x.id===r.revisionId),target=v.targets.find(t=>t.id===r.targetId);
+                return {...r,approval:v.approvals.find(a=>a.id===r.approvalId),target:{...target,revision:{...v,post:{...p,revisions:p.revisions.slice(0,1)}}}};
+            },
             create:async({data})=>{assert.ok(!s.plans.some(r=>r.targetId===data.targetId));s.plans.push({...data,updatedAt:now});},
             findMany:async({where,take})=>s.plans.filter(r=>!where.targetId||r.targetId>where.targetId.gt).sort((a,b)=>a.targetId.localeCompare(b.targetId)).slice(0,take).map(r=>{const p=pFor(r),v=p.revisions.find(v=>v.id===r.revisionId);return {...r,target:{revision:{...v,post:{...p,revisions:p.revisions.slice(0,1)}}}};})
         },
@@ -43,6 +46,7 @@ test('queue readiness is fail closed, expiry precedes pause and X is manual',()=
     assert.equal(queueState(p,false,now).state,'WAITING');
     assert.equal(queueState({...p,dueAt:earlier},false,now).state,'DUE');
     assert.equal(queueState({...p,dueAt:now,platformId:'x'},false,now).state,'MANUAL_REQUIRED');
+    assert.equal(queueState({...p,dueAt:now,platformId:'tiktok'},false,now).state,'MANUAL_REQUIRED');
     assert.equal(queueState(p,true,now).state,'PAUSED');
     assert.equal(queueState({...p,expiresAt:now},true,now).state,'EXPIRED');
     assert.equal(queueState({...p,state:'EXPIRED'},false,earlier).state,'EXPIRED');
@@ -145,4 +149,17 @@ test('editing an active approved revision invalidates plans before new approval;
     await db.$transaction(tx=>q.syncPost(tx,p.id));
     assert.ok(byRevision(fresh.id).every(x=>x.state==='INVALIDATED'));
     assert.ok(byRevision(old.id).every(x=>x.state==='INVALIDATED'));
+});
+
+test('manual preparation provides immutable approved caption and media, rejects paused, expired, edited and nonmanual targets',async()=>{
+    const p=fixture('approved',['facebook','tiktok','x']),v=p.revisions[0];v.caption='Approved caption';
+    v.targets.find(t=>t.platformId==='tiktok').caption='TikTok approved caption';v.media=[{media:{id:randomUUID(),originalName:'test.png',contentType:'image/png',workspaceManaged:true,archivedAt:null}}];
+    const db=memory([p]);let time=now;const q=createQueue(db,auth,{clock:()=>time});
+    await q.tick();const tik=v.targets.find(t=>t.platformId==='tiktok').id,fb=v.targets.find(t=>t.platformId==='facebook').id;
+    const prepared=await q.prepareManual({user:admin},tik);assert.equal(prepared.caption,'TikTok approved caption');assert.equal(prepared.media.length,1);assert.equal(prepared.published,false);
+    await assert.rejects(q.prepareManual({user:staff},tik),e=>e.status===403);await assert.rejects(q.prepareManual({user:admin},fb),e=>e.status===404);
+    await q.setPaused({user:admin},true,1);await assert.rejects(q.prepareManual({user:admin},tik),e=>e.status===409);
+    await q.setPaused({user:admin},false,2);time=later;await assert.rejects(q.prepareManual({user:admin},tik),e=>e.status===409);
+    time=now;const current=db.state.posts[0];current.workspaceStatus='pendingApproval';
+    await assert.rejects(q.prepareManual({user:admin},tik),e=>e.status===409);
 });

@@ -2,6 +2,7 @@
  * A plan is unique per immutable platform target and approved revision.
  */
 import {admin,audit,transaction,AuthError} from '../auth/service.js';
+import {MANUAL_PLATFORMS} from '../social/provider.js';
 import {forbidden,conflict} from '../workspace/validation.js';
 export const CONTROL_ID='global', BATCH_SIZE=20;
 const terminal=['EXPIRED','INVALIDATED'];
@@ -16,7 +17,7 @@ export function queueState(plan,paused,now,valid=true){
     if(plan.state==='EXPIRED'||(plan.expiresAt&&+new Date(plan.expiresAt)<=+now))return {state:'EXPIRED',reason:'PROMOTION_EXPIRED'};
     if(paused)return {state:'PAUSED',reason:'QUEUE_PAUSED'};
     if(+new Date(plan.dueAt)>+now)return {state:'WAITING',reason:'SCHEDULE_PENDING'};
-    if(plan.platformId==='x')return {state:'MANUAL_REQUIRED',reason:'MANUAL_PLATFORM'};
+    if(MANUAL_PLATFORMS.includes(plan.platformId))return {state:'MANUAL_REQUIRED',reason:'MANUAL_PLATFORM'};
     return {state:'DUE',reason:'CONNECTOR_REQUIRED'};
 }
 function currentApproved(post){
@@ -99,6 +100,23 @@ export function createQueue(db,auth,{clock=()=>new Date()}={}){
                 const rows=await tx.queuePlan.findMany({where:cursor?{targetId:{gt:cursor}}:{},orderBy:{targetId:'asc'},take:limit+1,include:includes});
                 return {items:rows.slice(0,limit).map(r=>effective(r,c.paused,now)),nextCursor:rows.length>limit?rows[limit-1].targetId:null,
                     control:publicControl(c),serverTime:iso(now),externalPublishingEnabled:false};
+            });
+        },
+        async prepareManual(claims,targetId){
+            return transaction(db,async tx=>{
+                const user=await privileged(tx,claims),now=clock(),c=await control(tx);
+                const row=await tx.queuePlan.findUnique({where:{targetId},include:{
+                    approval:true,target:{include:{revision:{include:{post:{include:{revisions:currentRevision}},media:{orderBy:{position:'asc'},include:{media:true}}}}}}
+                }});
+                if(!row||!MANUAL_PLATFORMS.includes(row.platformId))throw new AuthError(404,'MANUAL_TARGET_NOT_FOUND','Manual queue target not found.');
+                const preview=effective(row,c.paused,now),revision=row.target.revision;
+                if(preview.state!=='MANUAL_REQUIRED'||row.approval?.decision!=='APPROVED'||!revision.workspaceJson)
+                    throw conflict('This target is not currently approved, due and available for manual preparation.');
+                if(revision.media.some(link=>!link.media.workspaceManaged||link.media.archivedAt))throw conflict('Approved media is unavailable.');
+                const caption=row.target.caption??revision.caption;
+                await audit(tx,user.id,'QUEUE_MANUAL_PREPARED','QueuePlan',row.targetId,{revisionId:row.revisionId,platformId:row.platformId});
+                return {targetId:row.targetId,revisionId:row.revisionId,platformId:row.platformId,title:revision.title,caption,
+                    media:revision.media.map(({media})=>({id:media.id,name:media.originalName,type:media.contentType})),preparedAt:iso(now),published:false};
             });
         },
         async setPaused(claims,paused,version){

@@ -6,6 +6,8 @@ import SocialPlatformIcon from "../../components/common/SocialPlatformIcon";
 import { branding } from "../../config/branding";
 import { defaults } from "../../utils/settingsStorage";
 import useSettingsStore from "../../stores/useSettingsStore";
+import SocialConnectionPanel from "../../components/settings/SocialConnectionPanel";
+import {useSocialConnections} from "../../hooks/useSocialConnections";
 import { useSearchParams, Link as RouterLink } from "react-router-dom";
 
 const tabs = ["Branding", "Social Accounts", "AI Assistant", "General"];
@@ -20,6 +22,8 @@ export default function SettingsPage() {
     const [draft, setDraft] = useState(initial.values);
     const [tab, setTab] = useState(() => ({"social-accounts":1,"ai":2,"general":3})[params.get("tab")] || 0);
     const [notice, setNotice] = useState(initial.error ? { severity: "warning", text: initial.error } : null);
+    const social=useSocialConnections(tab===1);
+    const updateConnection=row=>social.setData(previous=>previous?{...previous,items:previous.items.map(item=>item.platformId===row.platformId?row:item)}:previous);
     const [reading, setReading] = useState(false);
     const input = useRef(null);
     const dirty = JSON.stringify(saved) !== JSON.stringify(draft);
@@ -87,8 +91,12 @@ export default function SettingsPage() {
                 <Box sx={{ bgcolor: /^#[0-9a-f]{6}$/i.test(draft.background) ? draft.background : defaults.background, p: 2, borderRadius: 2, border: "1px solid", borderColor: "divider" }}><Box sx={{ bgcolor: draft.primary, color: draft.secondary, p: 2, borderRadius: 1, overflowWrap: "anywhere" }}><Typography fontWeight={700}>{draft.companyName}</Typography><Typography variant="caption">Brand preview</Typography></Box></Box>
                 <Alert severity="info">Company name and logo are used in content previews. Brand color preferences are saved without changing the approved navy-and-gold application theme.</Alert>
             </>}
-            {tab === 1 && <><Typography variant="h6">Social accounts</Typography><Alert severity="info">Save public account identifiers only. Authentication and publishing require backend integration. Do not enter passwords or tokens.</Alert>
-                {PLATFORMS.map(p=>[p.id,p.name+" account"]).map(([key, label]) => <Paper key={key} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}><Stack spacing={1}><Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}><SocialPlatformIcon platform={key}/><Typography fontWeight={600}>{label}</Typography><Chip size="small" label="Not connected"/><Chip size="small" label="Permissions unverified"/>{key==="x"&&<Chip size="small" color="warning" label="Paid API disabled"/>}</Stack>{field(key, "Public handle or account ID")}<Typography variant="caption" color="text.secondary">Last sync: Not available · Token health: Not connected</Typography></Stack></Paper>)}
+            {tab === 1 && <><Typography variant="h6">Social accounts</Typography><Alert severity="info">Public handles remain local planning preferences. Official Meta access tokens are verified by the backend and encrypted in SQL Server. Verified identity is not publishing authorization; external publishing remains disabled.</Alert>
+                {social.error&&<Alert severity="warning">{social.error}</Alert>}
+                {PLATFORMS.map(p=><Paper key={p.id} variant="outlined" sx={{p:1.5,borderRadius:2,minWidth:0}}><Stack spacing={1}><Stack direction="row" sx={{alignItems:"center",gap:1,flexWrap:"wrap"}}><SocialPlatformIcon platform={p.id}/><Typography fontWeight={600}>{p.name} account</Typography>{p.id==="x"&&<Chip size="small" color="warning" label="Paid API disabled"/>}</Stack>
+                    {field(p.id,"Public handle or account ID")}
+                    <SocialConnectionPanel platform={p.id} row={social.data?.items?.find(x=>x.platformId===p.id)} onUpdate={updateConnection}/>
+                </Stack></Paper>)}
             </>}
             {tab === 2 && <><Typography variant="h6">AI Assistant</Typography><Alert severity="info">Ollama connection settings are saved for backend integration. The local caption assistant uses saved tone and hashtag preferences; no AI network request is made.</Alert><Chip label="Ollama · Local AI" sx={{ alignSelf: "flex-start" }}/><Box sx={fields}>{field("aiUrl", "Ollama server URL")}{field("model", "Local model name")}{field("tone", "Caption tone", ["Professional and engaging", "Friendly", "Luxury", "Informative"])}{field("language", "Caption language", ["English", "Arabic", "Filipino"])}</Box>{toggle("hashtags", "Prefer hashtag generation")}</>}
             {tab === 3 && <><Typography variant="h6">General preferences</Typography><Box sx={fields}><TextField label="Publishing timezone" value="Asia/Dubai (UTC+04:00)" disabled fullWidth/><TextField label="Application language" value="English" disabled fullWidth/>{field("dateFormat", "Preferred date format", ["DD/MM/YYYY", "YYYY-MM-DD", "MM/DD/YYYY"])}{field("calendarView", "Default calendar view", ["month", "week", "day"])}</Box><Alert severity="info">Calendar view applies on the next Calendar visit. Preferred date format applies to saved schedule dates in Manage Posts. Manual approval is always required.</Alert><Divider/><Typography variant="h6">Automation preferences</Typography><Button component={RouterLink} to="/publishing-queue">Manage shared publishing queue</Button>{field("analyticsInterval", "Preferred analytics sync interval", ["1 hour","6 hours","24 hours"])}<Alert severity="info">Queue pause and resume are managed by the server on Publishing Queue. Analytics preferences do not enable external syncing or paid API calls.</Alert><Divider/><Typography variant="h6">Notification preferences</Typography>{toggle("approvalAlerts", "Approval notifications")}{toggle("reminders", "Publishing reminders")}{toggle("failureAlerts", "Failed publishing alerts")}<Typography variant="caption" color="text.secondary">These options control local record-based header notifications. External delivery is not connected.</Typography></>}

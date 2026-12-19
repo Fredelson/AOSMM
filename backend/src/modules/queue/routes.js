@@ -16,6 +16,7 @@ export function queueRoutes(queue,auth,config){
         next();
     });
     router.get('/',async(req,res)=>{const q=parse(page,req.query);return success(req,res,await queue.list(req.auth,q.limit,q.cursor));});
+    router.post('/manual/:targetId',async(req,res)=>{parse(z.object({}).strict(),req.body);return success(req,res,await queue.prepareManual(req.auth,parse(uuid,req.params.targetId)));});
     router.post('/control',async(req,res)=>{
         const input=parse(z.object({paused:z.boolean(),version:z.number().int().positive()}).strict(),req.body);
         return success(req,res,await queue.setPaused(req.auth,input.paused,input.version));

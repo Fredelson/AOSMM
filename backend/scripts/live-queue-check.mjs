@@ -62,10 +62,16 @@ try{
     assert.equal(await transaction(client,tx=>queue.syncPost(tx,id)),0);
     assert.equal((await plans(approved)).length,2);
     checked(await post('/queue/reconcile',{}));assert.equal((await plans(approved)).length,2);
+    const xTarget=rows.find(r=>r.platformId==='x').targetId,facebookTarget=rows.find(r=>r.platformId==='facebook').targetId;
+    assert.equal((await post('/queue/manual/'+facebookTarget,{})).status,404);
+    if(originalPause)assert.equal((await post('/queue/manual/'+xTarget,{})).status,409);
+    else{const prepared=checked(await post('/queue/manual/'+xTarget,{}));assert.equal(prepared.caption,v.caption);assert.equal(prepared.published,false);}
+
     console.log('PASS: real approval creates exactly one immutable SQL plan per target; idempotent reconciliation');
     stage='edit approved post and invalidate old revision plans';
     p=await action('edit',{values:{caption:'Edited diagnostic, requires new approval.'}});assert.equal(p.status,'pendingApproval');
     rows=await plans(approved);assert.equal(rows.length,2);assert.ok(rows.every(r=>r.state==='INVALIDATED'));assert.equal((await plans(p.revisionId)).length,0);
+    assert.equal((await post('/queue/manual/'+xTarget,{})).status,409);
     console.log('PASS: editing invalidates both old plans; unapproved revision has no queue plans');
     stage='fresh administrator approval and revision plans';
     p=await action('approve');const fresh=p.revisionId;assert.equal(p.status,'approved');assert.notEqual(fresh,approved);

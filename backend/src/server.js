@@ -5,6 +5,7 @@ import { createDatabase } from "./database/client.js";
 import { createAuth } from "./modules/auth/service.js";
 import { createWorkspace } from "./modules/workspace/service.js";
 import { createStorage } from "./modules/workspace/storage.js";
+import { createSocial } from "./modules/social/service.js";
 import { createQueue } from "./modules/queue/service.js";
 import { startQueueWorker } from "./modules/queue/worker.js";
 import { startServer } from "./http/server.js";
@@ -16,8 +17,9 @@ try {
     database = createDatabase();
     const auth=database.prisma?createAuth(database.prisma,process.env.AOSMM_AUTH_KEY):null;
     const queue=auth?createQueue(database.prisma,auth):null;
+    const social=auth?createSocial(database.prisma,auth,process.env.AOSMM_AUTH_KEY):null;
     const workspace=auth?createWorkspace(database.prisma,auth,createStorage(),queue):null;
-    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace,queue});
+    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace,queue,social});
     if(queue)worker=startQueueWorker(queue,logger);
     let closing = false;
     async function shutdown(signal) {
