@@ -36,10 +36,10 @@ function effective(row,paused,now){
     const revision=row.target.revision,p=revision.post;
     const valid=Boolean(p.workspaceOwnerId&&!p.archivedAt&&approvedStatuses.includes(p.workspaceStatus)&&p.revisions[0]?.id===row.revisionId);
     return {id:row.targetId,postId:p.id,revisionId:row.revisionId,revisionNumber:revision.revisionNumber,title:revision.title,platformId:row.platformId,
-        ...queueState(row,paused,now,valid),storedState:row.state,dueAt:iso(row.dueAt),expiresAt:iso(row.expiresAt),updatedAt:iso(row.updatedAt)};
+        ...queueState(row,paused,now,valid),...(row.dispatch?{dispatch:row.dispatch}:{}),storedState:row.state,dueAt:iso(row.dueAt),expiresAt:iso(row.expiresAt),updatedAt:iso(row.updatedAt)};
 }
 /** Inject clock for deterministic unit tests. All writes share serializable transactions. */
-export function createQueue(db,auth,{clock=()=>new Date()}={}){
+export function createQueue(db,auth,{clock=()=>new Date(),executionEnabled=false}={}){
     async function privileged(tx,claims){
         const user=await auth.current(claims,tx);
         if(!admin(user))throw forbidden();
@@ -97,9 +97,9 @@ export function createQueue(db,auth,{clock=()=>new Date()}={}){
             return transaction(db,async tx=>{
                 await privileged(tx,claims);
                 const c=await control(tx),now=clock();
-                const rows=await tx.queuePlan.findMany({where:cursor?{targetId:{gt:cursor}}:{},orderBy:{targetId:'asc'},take:limit+1,include:includes});
+                const rows=await tx.queuePlan.findMany({where:cursor?{targetId:{gt:cursor}}:{},orderBy:{targetId:'asc'},take:limit+1,include:executionEnabled?{...includes,dispatch:{select:{state:true,reason:true,externalPostId:true}}}:includes});
                 return {items:rows.slice(0,limit).map(r=>effective(r,c.paused,now)),nextCursor:rows.length>limit?rows[limit-1].targetId:null,
-                    control:publicControl(c),serverTime:iso(now),externalPublishingEnabled:false};
+                    control:publicControl(c),serverTime:iso(now),externalPublishingEnabled:executionEnabled};
             });
         },
         async prepareManual(claims,targetId){

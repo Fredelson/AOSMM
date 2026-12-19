@@ -23,3 +23,10 @@ recheck, disconnect controls. Public planning handles are kept separately.
 The Publishing Queue offers due approved X/TikTok targets a manual handoff
 with caption/media, never automatic publication or a fake published status.
 See backend/docs/step21-social.md for account setup and limitations.
+
+## Step 22: publication execution
+Open each approved queue destination's Publication details. Inspect its
+caption and verified account, explicitly authorize a supported scheduled
+publication or reserve a manual handoff, and refresh the outcome. An uncertain
+or interrupted request is never automatically replayed. The existing approval,
+content management, layout and five-platform planning UI are retained.

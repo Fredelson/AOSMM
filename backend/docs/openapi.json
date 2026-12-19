@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Alpha Omega Social Media Marketing Manager API",
-    "version": "0.21.0",
-    "description": "Step 21 read-only official Meta identity verification with encrypted local credential slots and manual queue preparation."
+    "version": "0.22.0",
+    "description": "Local approval-gated publishing execution with secure identity and manual handoff. No globally enabled publisher, paid API or live analytics."
   },
   "servers": [
     {
@@ -279,7 +279,10 @@
                                   "const": "not_implemented"
                                 },
                                 "publishing": {
-                                  "const": "disabled"
+                                  "enum": [
+                                    "disabled",
+                                    "explicit_authorization_required"
+                                  ]
                                 }
                               }
                             }
@@ -415,6 +418,9 @@
                           "items": {
                             "$ref": "#/components/schemas/Platform"
                           }
+                        },
+                        "publicationExecutionEnabled": {
+                          "type": "boolean"
                         }
                       }
                     },
@@ -1929,7 +1935,7 @@
     },
     "/api/v1/queue/manual/{targetId}": {
       "post": {
-        "summary": "Prepare immutable approved, due, unexpired manual-channel caption and media list; does not publish",
+        "summary": "Legacy preparation endpoint (tracked Step 22 runtime requires /execution/{targetId}/manual)",
         "security": [
           {
             "bearerAuth": []
@@ -1978,6 +1984,318 @@
                 "additionalProperties": false,
                 "properties": {},
                 "required": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/execution/{targetId}": {
+      "get": {
+        "summary": "Inspect approved target, destination, dispatch status and guard",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current execution details (no credential data)"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator or CSRF protection"
+          },
+          "404": {
+            "description": "Target not found"
+          },
+          "409": {
+            "description": "Invalid state, stale version, unsupported content or approval guard"
+          }
+        }
+      }
+    },
+    "/api/v1/execution/{targetId}/authorize": {
+      "post": {
+        "summary": "Authorize one future actual external publication",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current execution details (no credential data)"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator or CSRF protection"
+          },
+          "404": {
+            "description": "Target not found"
+          },
+          "409": {
+            "description": "Invalid state, stale version, unsupported content or approval guard"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version",
+                  "connectionVersion",
+                  "expectedAccountId",
+                  "confirmation"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483646
+                  },
+                  "connectionVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "expectedAccountId": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,32}$"
+                  },
+                  "confirmation": {
+                    "const": "AUTHORIZE_PUBLICATION"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/execution/{targetId}/cancel": {
+      "post": {
+        "summary": "Cancel unclaimed authorization",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current execution details (no credential data)"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator or CSRF protection"
+          },
+          "404": {
+            "description": "Target not found"
+          },
+          "409": {
+            "description": "Invalid state, stale version, unsupported content or approval guard"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483646
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/execution/{targetId}/manual": {
+      "post": {
+        "summary": "Reserve approved due manual handoff, no publication",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current execution details (no credential data)"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator or CSRF protection"
+          },
+          "404": {
+            "description": "Target not found"
+          },
+          "409": {
+            "description": "Invalid state, stale version, unsupported content or approval guard"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483646
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/execution/{targetId}/manual-receipt": {
+      "post": {
+        "summary": "Record administrator-reported manual publication, not verified",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current execution details (no credential data)"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator or CSRF protection"
+          },
+          "404": {
+            "description": "Target not found"
+          },
+          "409": {
+            "description": "Invalid state, stale version, unsupported content or approval guard"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version",
+                  "reference",
+                  "confirmation"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483646
+                  },
+                  "reference": {
+                    "type": "string",
+                    "maxLength": 180
+                  },
+                  "confirmation": {
+                    "const": "I_PUBLISHED_MANUALLY"
+                  }
+                }
               }
             }
           }

@@ -1,4 +1,4 @@
-/** Non-overlapping, resumable database scan; never performs social network I/O. */
+/** Non-overlapping worker timer; stops before DB shutdown. The queue tick is local; the separate execution tick owns any network writes. */
 export function startQueueWorker(queue,logger,interval=10_000){
     let inFlight,stopping=false;
     function tick(){

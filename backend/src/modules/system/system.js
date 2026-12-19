@@ -13,18 +13,18 @@ export function health() {
     };
 }
 
-export function readiness(database = "not_configured",authEnabled=false) {
+export function readiness(database = "not_configured",authEnabled=false,executionEnabled=false) {
     return {
         status:"not_ready",
         checks:{
             database,
             authentication:authEnabled?(database==="connected"?"configured":"unavailable"):"not_implemented",
-            publishing:"disabled"
+            publishing:executionEnabled?"explicit_authorization_required":"disabled"
         }
     };
 }
 
-export function capabilities(authEnabled=false,workspaceEnabled=false,queueEnabled=false,socialEnabled=false) {
+export function capabilities(authEnabled=false,workspaceEnabled=false,queueEnabled=false,socialEnabled=false,executionEnabled=false) {
     return {
         service:SERVICE.name,
         apiVersion:SERVICE.apiVersion,
@@ -37,8 +37,9 @@ export function capabilities(authEnabled=false,workspaceEnabled=false,queueEnabl
         dataMigrationEnabled:workspaceEnabled,
         schedulingQueueEnabled:queueEnabled,
         socialIdentityVerificationEnabled:socialEnabled,
+        publicationExecutionEnabled:executionEnabled,
         liveAnalyticsEnabled:false,
-        currentMode:queueEnabled?"approval_gated_planning_queue":workspaceEnabled?"shared_sql_workspace":authEnabled?"authenticated_local_planning":"database_foundation_read_only",
+        currentMode:executionEnabled?"approval_gated_explicit_dispatch":queueEnabled?"approval_gated_planning_queue":workspaceEnabled?"shared_sql_workspace":authEnabled?"authenticated_local_planning":"database_foundation_read_only",
         platforms:platformCapabilities()
     };
 }

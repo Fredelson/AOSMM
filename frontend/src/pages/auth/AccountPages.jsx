@@ -58,7 +58,7 @@ export function DatabaseReviewsPage(){
             setReview(null);setNotes('');await state.reload();
         }catch(e){state.setError(e.message);}finally{setBusy(false);}
     }
-    return <Stack spacing={3}><Alert severity="info">These are database revisions, not browser drafts. No external publisher is connected. Media-containing SQL revisions cannot be approved until secure media preview is implemented.</Alert>
+    return <Stack spacing={3}><Alert severity="info">These are database revisions, not browser drafts. External publishing requires separate authorization in the Publishing Queue. Media-containing SQL revisions cannot be approved until secure media preview is implemented.</Alert>
         {state.error&&<Alert severity="error">{state.error}</Alert>}
         <Box><Button onClick={state.reload} disabled={state.busy}>Refresh SQL revisions</Button></Box>
         {state.rows.map(row=><Paper key={row.id} variant="outlined" sx={{p:2,overflowWrap:'anywhere'}}><Stack spacing={1.5}>

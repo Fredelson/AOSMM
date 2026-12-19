@@ -121,6 +121,7 @@ try{
             if(url.pathname.endsWith("/admin/local-decisions"))return user.roles.includes("ADMINISTRATOR")?respond(200,JSON.parse(options.body).items.map(x=>({id:"browser-test-"+x.id,fingerprint:x.fingerprint}))):respond(403,null,{code:"FORBIDDEN",message:"Administrator required"});
             if(url.pathname.endsWith("/auth/logout")){sessionStorage.setItem("test-signedout","1");return respond(200,{signedOut:true});}
             if(url.pathname.includes("/social"))return (await import("/tests/social-mock.js")).socialMock(url,options,user,respond);
+            if(url.pathname.includes("/execution/"))return (await import("/tests/execution-mock.js")).executionMock(url,options,user,respond);
             if(url.pathname.includes("/queue"))return (await import("/tests/queue-mock.js")).queueMock(url,options,user,respond);
             if(url.pathname.includes("/workspace/"))return (await import("/tests/workspace-mock.js")).workspaceMock(url,options,user,respond);
             if(url.pathname.endsWith("/admin/users"))return respond(200,[user]);
@@ -197,7 +198,7 @@ try{
         await visit("/campaigns");await has("Dubai winter");await click("View posts");await has("Campaign: Dubai winter");await has("Five channel campaign");
     });
     await check("Server queue pause persists across reload without external job",async()=>{
-        await visit("/publishing-queue");await has("No external publishing worker");await has("Queue active");await click("Pause queue");await has("Queue paused");await visit("/publishing-queue");await has("Queue paused");await click("Resume queue");await has("Queue active");
+        await visit("/publishing-queue");await has("Each eligible target needs explicit external publication authorization");await has("Queue active");await click("Pause queue");await has("Queue paused");await visit("/publishing-queue");await has("Queue paused");await click("Resume queue");await has("Queue active");
     });
     await check("Meta identity controls verify and disconnect without persisting browser access token",async()=>{
         await visit("/settings?tab=social-accounts");await has("Verify and connect");
@@ -209,9 +210,16 @@ try{
     });
     await check("Manual queue preparation shows approved caption without claiming publication",async()=>{
         await evaluate(`(async()=>{const m=await import('/src/stores/usePostStore.js');const s=m.default.getState();await s.load();const prior=s.posts.find(p=>p.values.title==='After approval only');if(!prior)throw Error('Missing fixture');const p=await s.save({...prior.values,title:'Manual X approval fixture',platforms:['x'],platformCaptions:{x:'Approved manual caption'},media:[]},'pendingApproval');await s.mutate([p],'approve');})()`);
-        await visit("/publishing-queue");await has("Prepare manual post");await click("Prepare manual post");await has("Nothing is published");await has("Approved platform caption");
+        await visit("/publishing-queue");await has("Manual X approval fixture");
+        await until(()=>evaluate(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.innerText.includes('Manual X approval fixture'));const btn=row&&[...row.querySelectorAll('button')].find(b=>b.textContent.trim()==='Publication details');if(!btn)return false;btn.click();return true;})()`),"X publication details");
+        await has("Reserve manual handoff");await click("Reserve manual handoff");await has("Manual handoff · not published");
         assert(await evaluate("document.querySelector('[role=dialog] textarea').value==='Approved manual caption'"),"Approved platform override mismatch");
         await click("Close");
+    });
+    await check("External publishing requires a second explicit authorization and can be cancelled before dispatch",async()=>{
+        await visit("/publishing-queue");await has("Integration draft");
+        await until(()=>evaluate(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.innerText.includes('Integration draft')&&r.querySelector('[aria-label=Facebook]'));const btn=row&&[...row.querySelectorAll('button')].find(b=>b.textContent.trim()==='Publication details');if(!btn)return false;btn.click();return true;})()`),"Facebook details");
+        await has("Authorize scheduled publication");await click("Authorize scheduled publication");await has("This authorizes one actual external post");await click("Confirm external publication");await has("Authorized · waiting for due time");await click("Cancel authorization");await has("Authorization cancelled");await click("Close");
     });
     await check("Five-account settings and unavailable social data interface",async()=>{
         await visit("/settings?tab=social-accounts");await has("Threads account");await has("X (Twitter) account");await has("Paid API disabled");
@@ -259,4 +267,4 @@ finally{
     try{rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}catch(e){console.warn("Temporary test profile cleanup:",e.message);}
 }
 if(failures.length){console.error("\nFAILED TESTS\n"+failures.join("\n"));for(const item of children)console.error(item.output.slice(-4000));process.exitCode=1;}
-else console.log("\nAll Step 21 browser and workflow checks passed (disposable test profile).");
+else console.log("\nAll Step 22 browser and workflow checks passed (disposable test profile).");

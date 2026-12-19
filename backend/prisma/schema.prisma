@@ -36,6 +36,7 @@ model User {
   notifications Notification[]
   auditEvents AuditEvent[]
   workspacePosts Post[]
+  dispatches PublicationDispatch[]
 }
 
 model UserRole {
@@ -217,6 +218,7 @@ model QueuePlan {
   updatedAt DateTime @updatedAt
   target PostTarget @relation(fields:[targetId,revisionId,platformId],references:[id,revisionId,platformId],onDelete:NoAction,onUpdate:NoAction)
   approval ApprovalDecision @relation(fields:[approvalId,revisionId,approvalDecision],references:[id,revisionId,decision],onDelete:NoAction,onUpdate:NoAction)
+  dispatch PublicationDispatch?
   @@index([state,dueAt])
   @@index([revisionId])
 }
@@ -329,4 +331,22 @@ model RotatedRefreshToken {
   usedAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
   session RefreshSession @relation(fields:[sessionId],references:[id],onDelete:NoAction,onUpdate:NoAction)
   @@index([sessionId])
+}
+
+
+// One durable handoff per approved queue target. Legacy jobs are not writable.
+model PublicationDispatch {
+  targetId String @id @db.NVarChar(36)
+  actorId String @db.NVarChar(36)
+  accountId String? @db.NVarChar(180)
+  connectionVersion Int?
+  state String @db.NVarChar(32)
+  version Int @default(1)
+  reason String @db.NVarChar(80)
+  externalPostId String? @db.NVarChar(200)
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  updatedAt DateTime @updatedAt
+  queuePlan QueuePlan @relation(fields:[targetId],references:[targetId],onDelete:NoAction,onUpdate:NoAction)
+  actor User @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@index([state,updatedAt])
 }

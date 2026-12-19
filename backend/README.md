@@ -45,3 +45,10 @@ Version 0.21.0 adds a protected read-only Meta identity connector and
 encrypted local credential slots, with assisted manual publication
 preparation for TikTok and X. No external publishing is enabled. See
 [Step 21 architecture and account setup](docs/step21-social.md).
+
+## Step 22: controlled publishing execution
+Step 22 adds a durable, explicit per-target authorization/dispatch ledger.
+Supported Facebook and Threads posts can make one authorized external
+request; Instagram and unsupported media have a tracked manual fallback.
+Existing approvals alone cannot dispatch. See [execution workflow and safety
+model](docs/step22-execution.md).

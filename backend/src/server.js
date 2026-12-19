@@ -5,28 +5,32 @@ import { createDatabase } from "./database/client.js";
 import { createAuth } from "./modules/auth/service.js";
 import { createWorkspace } from "./modules/workspace/service.js";
 import { createStorage } from "./modules/workspace/storage.js";
+import { createExecution } from "./modules/execution/service.js";
 import { createSocial } from "./modules/social/service.js";
 import { createQueue } from "./modules/queue/service.js";
 import { startQueueWorker } from "./modules/queue/worker.js";
 import { startServer } from "./http/server.js";
 
-let database,worker;
+let database,worker,executionWorker;
 try {
     const config = readConfig();
     const logger = createLogger(config.logLevel);
     database = createDatabase();
     const auth=database.prisma?createAuth(database.prisma,process.env.AOSMM_AUTH_KEY):null;
-    const queue=auth?createQueue(database.prisma,auth):null;
-    const social=auth?createSocial(database.prisma,auth,process.env.AOSMM_AUTH_KEY):null;
-    const workspace=auth?createWorkspace(database.prisma,auth,createStorage(),queue):null;
-    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace,queue,social});
+    const queue=auth?createQueue(database.prisma,auth,{executionEnabled:true}):null;
+    const social=auth?createSocial(database.prisma,auth,process.env.AOSMM_AUTH_KEY,{executionEnabled:true}):null;
+    const storage=auth?createStorage():null;
+    const workspace=auth?createWorkspace(database.prisma,auth,storage,queue):null;
+    const execution=auth?createExecution(database.prisma,auth,storage,process.env.AOSMM_AUTH_KEY):null;
+    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace,queue,social,execution});
     if(queue)worker=startQueueWorker(queue,logger);
+    if(execution)executionWorker=startQueueWorker(execution,logger);
     let closing = false;
     async function shutdown(signal) {
         if (closing) return;
         closing = true;
         logger.info("shutdown_started",{signal});
-        try { await worker?.stop();await runtime.stop();await database.close();logger.info("shutdown_complete"); }
+        try { await executionWorker?.stop();await worker?.stop();await runtime.stop();await database.close();logger.info("shutdown_complete"); }
         catch { process.exitCode=1;logger.error("shutdown_failed"); }
     }
     process.once("SIGINT",()=>void shutdown("SIGINT"));
@@ -37,6 +41,7 @@ try {
         void shutdown("server_error");
     });
 } catch (error) {
+    await executionWorker?.stop().catch(()=>{});
     await worker?.stop().catch(()=>{});
     await database?.close().catch(()=>{});
     // Only known config field names / error codes, never underlying connection strings.

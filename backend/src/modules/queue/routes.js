@@ -5,7 +5,7 @@ import {success,failure} from '../../http/responses.js';
 import {AuthError,admin} from '../auth/service.js';
 import {parse,uuid,forbidden} from '../workspace/validation.js';
 const page=z.object({limit:z.coerce.number().int().min(1).max(100).default(50),cursor:uuid.optional()}).strict();
-export function queueRoutes(queue,auth,config){
+export function queueRoutes(queue,auth,config,execution=null){
     const router=Router({caseSensitive:true,strict:true});
     router.use(async(req,res,next)=>{
         if(!['GET','HEAD','OPTIONS'].includes(req.method)&&(!config.origins.includes(req.get('Origin'))||req.get('X-AOSMM-Request')!=='1'))return failure(req,res,403,'CSRF_BLOCKED','Request origin or security header is invalid.');
@@ -16,7 +16,7 @@ export function queueRoutes(queue,auth,config){
         next();
     });
     router.get('/',async(req,res)=>{const q=parse(page,req.query);return success(req,res,await queue.list(req.auth,q.limit,q.cursor));});
-    router.post('/manual/:targetId',async(req,res)=>{parse(z.object({}).strict(),req.body);return success(req,res,await queue.prepareManual(req.auth,parse(uuid,req.params.targetId)));});
+    router.post('/manual/:targetId',async(req,res)=>{parse(z.object({}).strict(),req.body);if(execution)return failure(req,res,409,'USE_EXECUTION','Use Publication details to reserve a tracked manual handoff.');return success(req,res,await queue.prepareManual(req.auth,parse(uuid,req.params.targetId)));});
     router.post('/control',async(req,res)=>{
         const input=parse(z.object({paused:z.boolean(),version:z.number().int().positive()}).strict(),req.body);
         return success(req,res,await queue.setPaused(req.auth,input.paused,input.version));

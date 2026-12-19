@@ -1,8 +1,8 @@
 {
   "name": "aosmm-backend",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "private": true,
-  "description": "AOSMM Step 21 \u2014 secure, read-only social account connectivity",
+  "description": "AOSMM Step 22 \u2014 approval-gated publishing execution",
   "type": "module",
   "engines": {
     "node": ">=24.7.0",
@@ -27,7 +27,8 @@
     "auth:diagnostics": "node scripts/auth-diagnostics.mjs",
     "workspace:live": "node --env-file-if-exists=.env scripts/live-workspace-check.mjs",
     "queue:live": "node --env-file-if-exists=.env scripts/live-queue-check.mjs",
-    "social:live": "node --env-file-if-exists=.env scripts/live-social-check.mjs"
+    "social:live": "node --env-file-if-exists=.env scripts/live-social-check.mjs",
+    "execution:live": "node --env-file-if-exists=.env scripts/live-execution-check.mjs"
   },
   "dependencies": {
     "@prisma/adapter-mssql": "7.10.1",

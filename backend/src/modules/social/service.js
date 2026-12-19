@@ -10,7 +10,7 @@ const iso=x=>x?new Date(x).toISOString():null;
 const fields={platformId:true,externalAccountId:true,displayName:true,status:true,version:true,lastCheckedAt:true,updatedAt:true};
 const view=row=>({platformId:row.platformId,status:row.status,externalAccountId:row.externalAccountId,displayName:row.displayName,version:row.version,
     lastCheckedAt:iso(row.lastCheckedAt),updatedAt:iso(row.updatedAt),publishingPermissionVerified:false,tokenExpiresAt:null});
-export function createSocial(db,auth,secret,{verify=createProvider(),clock=()=>new Date()}={}){
+export function createSocial(db,auth,secret,{verify=createProvider(),clock=()=>new Date(),executionEnabled=false}={}){
     const vault=createVault(secret);
     const privileged=async(tx,claims)=>{const user=await auth.current(claims,tx);if(!admin(user))throw new AuthError(403,'FORBIDDEN','Administrator access is required.');return user;};
     async function current(tx,platform,version,withCredential=false){
@@ -29,7 +29,7 @@ export function createSocial(db,auth,secret,{verify=createProvider(),clock=()=>n
         async list(claims){return transaction(db,async tx=>{
             await privileged(tx,claims);
             const rows=await tx.socialConnection.findMany({select:fields,orderBy:{platformId:'asc'}});
-            return {items:[...rows.map(view),...MANUAL_PLATFORMS.map(platformId=>({platformId,status:'MANUAL_ONLY',publishingPermissionVerified:false}))],externalPublishingEnabled:false};
+            return {items:[...rows.map(view),...MANUAL_PLATFORMS.map(platformId=>({platformId,status:'MANUAL_ONLY',publishingPermissionVerified:false}))],externalPublishingEnabled:executionEnabled};
         });},
         async connect(claims,platform,{version,expectedIdentity,accessToken}){
             // Validate authorization and version before any token leaves this computer.
