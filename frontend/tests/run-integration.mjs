@@ -120,6 +120,7 @@ try{
             if(url.pathname.endsWith("/auth/me"))return respond(200,user);
             if(url.pathname.endsWith("/admin/local-decisions"))return user.roles.includes("ADMINISTRATOR")?respond(200,JSON.parse(options.body).items.map(x=>({id:"browser-test-"+x.id,fingerprint:x.fingerprint}))):respond(403,null,{code:"FORBIDDEN",message:"Administrator required"});
             if(url.pathname.endsWith("/auth/logout")){sessionStorage.setItem("test-signedout","1");return respond(200,{signedOut:true});}
+            if(url.pathname.includes("/queue"))return (await import("/tests/queue-mock.js")).queueMock(url,options,user,respond);
             if(url.pathname.includes("/workspace/"))return (await import("/tests/workspace-mock.js")).workspaceMock(url,options,user,respond);
             if(url.pathname.endsWith("/admin/users"))return respond(200,[user]);
             if(url.pathname.endsWith("/admin/activity")||url.pathname.endsWith("/auth/sessions"))return respond(200,[]);
@@ -194,8 +195,8 @@ try{
     await check("Campaign grouping opens real saved matching posts",async()=>{
         await visit("/campaigns");await has("Dubai winter");await click("View posts");await has("Campaign: Dubai winter");await has("Five channel campaign");
     });
-    await check("Publishing queue pause setting persists without external job",async()=>{
-        await visit("/publishing-queue");await has("No external publishing worker");await click("Pause future publishing");await has("Future publishing pause preference is enabled");await click("Resume preference");await has("Publishing still requires administrator approval");
+    await check("Server queue pause persists across reload without external job",async()=>{
+        await visit("/publishing-queue");await has("No external publishing worker");await has("Queue active");await click("Pause queue");await has("Queue paused");await visit("/publishing-queue");await has("Queue paused");await click("Resume queue");await has("Queue active");
     });
     await check("Five-account settings and unavailable social data interface",async()=>{
         await visit("/settings?tab=social-accounts");await has("Threads account");await has("X (Twitter) account");await has("Paid API disabled");
@@ -243,4 +244,4 @@ finally{
     try{rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}catch(e){console.warn("Temporary test profile cleanup:",e.message);}
 }
 if(failures.length){console.error("\nFAILED TESTS\n"+failures.join("\n"));for(const item of children)console.error(item.output.slice(-4000));process.exitCode=1;}
-else console.log("\nAll Step 19 browser and workflow checks passed (disposable test profile).");
+else console.log("\nAll Step 20 browser and workflow checks passed (disposable test profile).");

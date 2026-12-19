@@ -12,3 +12,6 @@ npm run test:integration — disposable Chromium/Chrome/Edge browser regression;
 
 ## Step 19
 Posts and media now use the protected SQL workspace API; the existing navy/gold UI, dashboards, planning and approval workflows remain. After sign-in, choose **Import Browser Data** as administrator to copy old IndexedDB records (on the original localhost address/browser profile). All imported posts require fresh approval; originals remain intact. Settings and templates are still browser-local.
+
+## Step 20
+Publishing Queue reads the server-owned durable planning records and shared administrator pause status, not the old local preference. The existing navy-and-gold interface is retained. Page labels distinguish due, waiting, paused, expired, invalidated and manual X targets; none imply actual external publishing. Dashboard and workspace records continue using Step 19 APIs.

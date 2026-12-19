@@ -5,22 +5,26 @@ import { createDatabase } from "./database/client.js";
 import { createAuth } from "./modules/auth/service.js";
 import { createWorkspace } from "./modules/workspace/service.js";
 import { createStorage } from "./modules/workspace/storage.js";
+import { createQueue } from "./modules/queue/service.js";
+import { startQueueWorker } from "./modules/queue/worker.js";
 import { startServer } from "./http/server.js";
 
-let database;
+let database,worker;
 try {
     const config = readConfig();
     const logger = createLogger(config.logLevel);
     database = createDatabase();
     const auth=database.prisma?createAuth(database.prisma,process.env.AOSMM_AUTH_KEY):null;
-    const workspace=auth?createWorkspace(database.prisma,auth,createStorage()):null;
-    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace});
+    const queue=auth?createQueue(database.prisma,auth):null;
+    const workspace=auth?createWorkspace(database.prisma,auth,createStorage(),queue):null;
+    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace,queue});
+    if(queue)worker=startQueueWorker(queue,logger);
     let closing = false;
     async function shutdown(signal) {
         if (closing) return;
         closing = true;
         logger.info("shutdown_started",{signal});
-        try { await runtime.stop();await database.close();logger.info("shutdown_complete"); }
+        try { await worker?.stop();await runtime.stop();await database.close();logger.info("shutdown_complete"); }
         catch { process.exitCode=1;logger.error("shutdown_failed"); }
     }
     process.once("SIGINT",()=>void shutdown("SIGINT"));
@@ -31,6 +35,7 @@ try {
         void shutdown("server_error");
     });
 } catch (error) {
+    await worker?.stop().catch(()=>{});
     await database?.close().catch(()=>{});
     // Only known config field names / error codes, never underlying connection strings.
     const message = /^Invalid backend configuration: [A-Z_, ]+$/.test(error?.message || "") ? error.message :

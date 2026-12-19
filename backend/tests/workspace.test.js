@@ -78,7 +78,9 @@ test('storage refuses an actual junction/symlink at the root or any ancestor',as
 });
 test('real HTTP workspace routes: protected media, owner writes, decisions, versions, archival and import',async()=>{
     const root=await mkdtemp(join(tmpdir(),'aosmm-workspace-'));
-    const db=fakeDb(),storage=createStorage(root),workspace=createWorkspace(db,auth,storage),config=readConfig({AOSMM_LOG_LEVEL:'silent'});
+    const db=fakeDb(),storage=createStorage(root),hooks=[];
+    const queue={syncPost:async(tx,id)=>{assert.equal(tx,db);const p=tx.state.posts.find(x=>x.id===id);hooks.push({status:p.workspaceStatus,archived:Boolean(p.archivedAt),decisions:tx.state.decisions.length});}};
+    const workspace=createWorkspace(db,auth,storage,queue),config=readConfig({AOSMM_LOG_LEVEL:'silent'});
     const runtime=await startServer({config,port:0,auth,workspace});
     async function request(path,{user=admin,method='GET',body,binary,csrf=true,headers={}}={}){
         const r=await fetch(runtime.url+'/api/v1'+path,{method,headers:{Origin:config.origins[0],...(csrf?{'X-AOSMM-Request':'1'}:{}),...(user?{Authorization:'Bearer '+token(user)}:{}),...(body?{'Content-Type':'application/json'}:{}),...headers},...(body?{body:JSON.stringify(body)}:binary?{body:binary}:{})});
@@ -105,6 +107,7 @@ test('real HTTP workspace routes: protected media, owner writes, decisions, vers
         const approve=await post('/posts/actions',{items:[item(p)],action:'approve'});
         assert.equal(approve.status,200,JSON.stringify(approve.data));p=approve.data.data[0];assert.equal(p.status,'approved');
         assert.equal(db.state.decisions[0].revisionId,p.revisionId);
+        assert.deepEqual(hooks,[{status:'approved',archived:false,decisions:1}]);
         assert.equal((await post('/posts/actions',{items:[item(before)],action:'delete'})).status,409);
         const edited=await post('/posts/actions',{items:[item(p)],action:'edit',values:{title:'Edited'}},staff);
         assert.equal(edited.status,200,JSON.stringify(edited.data));p=edited.data.data[0];assert.equal(p.status,'pendingApproval');assert.equal(p.revisionNumber,2);
@@ -113,6 +116,7 @@ test('real HTTP workspace routes: protected media, owner writes, decisions, vers
         assert.equal((await post('/media/actions',{items:[item(media)]},staff)).data.data.changed,1);
         assert.equal((await request('/workspace/media/'+media.id+'/file')).status,404);
         assert.equal(db.state.posts.length,1);assert.equal(db.state.revisions.length,2);
+        assert.deepEqual(hooks.map(x=>[x.status,x.archived]),[['approved',false],['pendingApproval',false],['pendingApproval',true]]);
         const imported={id:randomUUID(),status:'pendingApproval',values:base,legacy:{sourceId:'old',originalStatus:'scheduled',history:[]}};
         assert.equal((await post('/posts',imported,staff)).status,403);
         const first=(await post('/posts',imported)).data.data;assert.equal(first.status,'draft');

@@ -165,6 +165,7 @@ model PostTarget {
   revision PostRevision @relation(fields:[revisionId],references:[id],onDelete:NoAction,onUpdate:NoAction)
   platform SocialPlatform @relation(fields:[platformId],references:[id],onDelete:NoAction,onUpdate:NoAction)
   jobs PublicationJob[]
+  queuePlans QueuePlan[]
   @@unique([revisionId,platformId])
   @@unique([id,revisionId,platformId])
   @@index([scheduledAt])
@@ -182,8 +183,37 @@ model ApprovalDecision {
   revision PostRevision @relation(fields:[revisionId],references:[id],onDelete:NoAction,onUpdate:NoAction)
   reviewer User @relation(fields:[reviewerId],references:[id],onDelete:NoAction,onUpdate:NoAction)
   jobs PublicationJob[]
+  queuePlans QueuePlan[]
   @@unique([id,revisionId,decision])
   @@index([revisionId,decidedAt])
+}
+
+// Planning queue is separate from real PublicationJob dispatch. No fake SocialAccount.
+model QueuePlan {
+  targetId String @id @db.NVarChar(36)
+  revisionId String @db.NVarChar(36)
+  platformId String @db.NVarChar(24)
+  approvalId String @db.NVarChar(36)
+  approvalDecision String @default("APPROVED") @db.NVarChar(24)
+  dueAt DateTime
+  expiresAt DateTime?
+  state String @db.NVarChar(24)
+  reason String @db.NVarChar(80)
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  updatedAt DateTime @updatedAt
+  target PostTarget @relation(fields:[targetId,revisionId,platformId],references:[id,revisionId,platformId],onDelete:NoAction,onUpdate:NoAction)
+  approval ApprovalDecision @relation(fields:[approvalId,revisionId,approvalDecision],references:[id,revisionId,decision],onDelete:NoAction,onUpdate:NoAction)
+  @@index([state,dueAt])
+  @@index([revisionId])
+}
+
+model QueueControl {
+  id String @id @db.NVarChar(16)
+  paused Boolean @default(false)
+  version Int @default(1)
+  scanCursor String? @db.NVarChar(36)
+  lastTickAt DateTime?
+  updatedAt DateTime @updatedAt
 }
 
 model PublicationJob {

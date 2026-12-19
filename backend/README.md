@@ -36,3 +36,6 @@ The existing /health, /ready, /capabilities and /openapi.json paths remain. Read
 
 ## Step 19
 The authenticated SQL-backed content/media workspace is documented in [Step 19 workspace](docs/step19-workspace.md). Run the consolidated installer on the existing Step 18 database; never use migrate reset or db push. Run `npm run verify` for offline tests, and `npm run workspace:live` with administrator credentials passed securely on stdin by the installer. Actual publishing remains disabled.
+
+## Step 20 — Scheduling queue
+The SQL-backed approval-gated queue now plans one record per approved platform target. The local backend scans in persistent bounded batches; administrator pause/resume is shared across browsers. No external publishing or paid API access is enabled. See [Step 20 queue architecture and API](docs/step20-queue.md). Run `npm run verify` for offline verification; the Windows installer performs the authenticated live SQL checks.

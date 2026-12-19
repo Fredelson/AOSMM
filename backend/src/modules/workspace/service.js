@@ -78,7 +78,7 @@ async function createPost(db,user,id,v,status,sourceKey=null,legacy=null){
     return view(await loadPost(db,id),user);
 }
 function page(rows,limit,map){return {items:rows.slice(0,limit).map(map),nextCursor:rows.length>limit?rows[limit-1].id:null};}
-export function createWorkspace(db,auth,storage){
+export function createWorkspace(db,auth,storage,queue=null){
     async function write(claims,fn){return transaction(db,async tx=>fn(tx,await auth.current(claims,tx)));}
     return {
         async mediaList(claims,limit,cursor){
@@ -172,6 +172,7 @@ export function createWorkspace(db,auth,storage){
                     let v=oldFields(p),next,changed=false,reason='',approvalId;
                     if(input.action==='delete'){
                         await saveStatus(tx,p,{archivedAt:new Date()},event('delete',status,'archived',user.id));
+                        if(queue)await queue.syncPost(tx,p.id,{actorId:user.id});
                         await audit(tx,user.id,'POST_ARCHIVED','Post',p.id);results.push({id:p.id,archived:true});continue;
                     }
                     if(review){
@@ -196,6 +197,7 @@ export function createWorkspace(db,auth,storage){
                     }else throw invalid('Unsupported action.');
                     if(changed)await revision(tx,p.id,user.id,r.revisionNumber+1,v);
                     await saveStatus(tx,p,{workspaceStatus:next},event(input.action,status,next,user.id,reason,approvalId));
+                    if(queue&&(['approved','scheduled'].includes(status)||['approved','scheduled'].includes(next)))await queue.syncPost(tx,p.id,{actorId:user.id});
                     await audit(tx,user.id,'POST_'+input.action.toUpperCase(),'Post',p.id,{status:next,approvalId});
                     results.push(view(await loadPost(tx,p.id),user));
                 }
