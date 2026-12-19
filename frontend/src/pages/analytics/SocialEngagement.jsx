@@ -1,64 +1,104 @@
-/** Engagement and public comments view using the normalized read-only contract.
- * A local refresh rereads records. It does not trigger a network sync. */
-import { useState,useEffect } from "react";
-import { Alert,Box,Button,Chip,MenuItem,Paper,Stack,Tab,Tabs,Table,TableCell,TableBody,TableContainer,TableHead,TableRow,TextField,Typography } from "@mui/material";
-import { useNavigate } from "react-router-dom";
-import { PLATFORMS,PLATFORM_LABELS } from "../../constants/platforms";
-import { LineChart,Line,XAxis,YAxis,Tooltip,ResponsiveContainer } from "recharts";
-import { socialRows,totalMetric,metricKeys,readAccountInsights,followerHistories,postingTimes,ACCOUNT_INSIGHTS_KEY } from "../../utils/socialInsights";
-import { csv,day } from "../../utils/analytics";
-import usePostStore from "../../stores/usePostStore";
-import useSettingsStore from "../../stores/useSettingsStore";
+/** SQL-backed social analytics. The source selector deliberately prevents
+ * mixing administrator-reported and official provider observations. */
+import {useEffect,useState,useCallback} from "react";
+import {Alert,Box,Button,Chip,Dialog,DialogActions,DialogContent,DialogTitle,MenuItem,Paper,Stack,Tab,Tabs,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,TextField,Typography} from "@mui/material";
+import {LineChart,Line,XAxis,YAxis,Tooltip,ResponsiveContainer,BarChart,Bar,CartesianGrid} from "recharts";
+import {useNavigate} from "react-router-dom";
+import {api,isAdmin,useSession} from "../../auth/session";
+import {PLATFORMS,PLATFORM_LABELS} from "../../constants/platforms";
+import {day} from "../../utils/analytics";
 import SocialPlatformIcon from "../../components/common/SocialPlatformIcon";
-const display=value=>value===null||value===undefined?"N/A":value.toLocaleString();
-const labels={likes:"Likes / reactions",comments:"Comments",shares:"Shares / reposts",views:"Views",reach:"Reach",impressions:"Impressions",saves:"Saves",clicks:"Clicks"};
+const metrics=["likes","reactions","comments","shares","reposts","quotes","views","reach","impressions","saves","clicks"];
+const names={likes:"Likes",reactions:"Reactions",comments:"Comments / replies",shares:"Shares",reposts:"Reposts",quotes:"Quotes",views:"Views",reach:"Reach",impressions:"Impressions",saves:"Saves",clicks:"Clicks"};
+const display=n=>n===null||n===undefined?"N/A":n.toLocaleString();
+const date=ms=>new Intl.DateTimeFormat("en-AE",{timeZone:"Asia/Dubai",dateStyle:"medium",timeStyle:"short"}).format(new Date(ms));
 const panel={p:2,borderRadius:3,minWidth:0};
-function exportRows(rows){
-    const data=[["Post","Platform","Campaign","External post ID","Measured UTC",...metricKeys,"Engagement rate (reach %)"],...rows.map(r=>[r.title,PLATFORM_LABELS[r.platform],r.campaign,r.externalPostId,r.measuredAt,...metricKeys.map(k=>display(r.metrics[k])),r.rate===null?"N/A":r.rate.toFixed(2)])];
-    const url=URL.createObjectURL(new Blob([csv(data)],{type:"text/csv;charset=utf-8"}));
-    const a=document.createElement("a");a.href=url;a.download="AOSMM-social-engagement.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+const initialTime=()=>new Date(Date.now()+4*3600000).toISOString().slice(0,16);
+function localToUtc(value){return new Date(value+"+04:00").toISOString();}
+function formatCount(v){if(v.trim()==="")return null;if(!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))throw Error("Counts must be nonnegative whole numbers.");return Number(v);}
+function ManualDialog({kind,onClose,onSaved}){
+    const [time,setTime]=useState(initialTime),[target,setTarget]=useState(""),[platform,setPlatform]=useState("facebook"),[account,setAccount]=useState(""),[followers,setFollowers]=useState("");
+    const [counts,setCounts]=useState({}),[targets,setTargets]=useState({items:[],nextCursor:null}),[cursor,setCursor]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+    useEffect(()=>{if(kind!=="post")return;let active=true;api("/analytics/targets?limit=50"+(cursor?"&cursor="+encodeURIComponent(cursor):"")).then(r=>{if(active)setTargets(r);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[kind,cursor]);
+    async function save(){
+        setBusy(true);setError("");
+        try{
+            const measuredAt=localToUtc(time);
+            if(kind==="post"){
+                if(!target)throw Error("Select a published target.");
+                const values=Object.fromEntries(metrics.map(k=>[k,formatCount(counts[k]??"")]));
+                if(!Object.values(values).some(v=>v!==null))throw Error("Enter at least one measured count.");
+                await api("/analytics/post",{method:"POST",body:{targetId:target,measuredAt,metrics:values}});
+            }else{
+                const value=formatCount(followers);if(value===null||!account.trim())throw Error("Enter the exact account and follower count.");
+                await api("/analytics/account",{method:"POST",body:{platformId:platform,accountId:account.trim(),measuredAt,followers:value}});
+            }
+            onSaved();
+        }catch(e){setError(e.message);}finally{setBusy(false);}
+    }
+    return <Dialog open onClose={busy?undefined:onClose} fullWidth maxWidth="sm"><DialogTitle>{kind==="post"?"Record measured post metrics":"Record follower measurement"}</DialogTitle><DialogContent><Stack spacing={2}>
+        <Alert severity="info">Enter only counts you actually observed in the platform dashboard. Leave unavailable metrics blank. Manual reports are not provider-verified.</Alert>
+        {error&&<Alert severity="error">{error}</Alert>}
+        <TextField type="datetime-local" label="Measured date/time (Dubai)" value={time} slotProps={{inputLabel:{shrink:true}}} onChange={e=>setTime(e.target.value)}/>
+        {kind==="post"?<>
+            <TextField select label="Published destination" value={target} onChange={e=>setTarget(e.target.value)} fullWidth><MenuItem value="">Select destination</MenuItem>{targets.items.map(p=><MenuItem key={p.targetId} value={p.targetId}>{p.title} · {PLATFORM_LABELS[p.platform]} · v{p.revisionNumber} · {p.externalPostId}</MenuItem>)}</TextField>
+            <Stack direction="row" spacing={1}><Button disabled={!cursor} onClick={()=>{setTarget("");setCursor(null);}}>First page</Button><Button disabled={!targets.nextCursor} onClick={()=>{setTarget("");setCursor(targets.nextCursor);}}>Next page</Button></Stack>
+            {!targets.items.length&&<Typography color="text.secondary">No confirmed or manually recorded publication receipts yet.</Typography>}
+            <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr",sm:"repeat(2,minmax(0,1fr))"},gap:1.5}}>{metrics.map(k=><TextField key={k} size="small" label={names[k]} value={counts[k]??""} onChange={e=>setCounts(v=>({...v,[k]:e.target.value}))} slotProps={{htmlInput:{inputMode:"numeric",maxLength:16}}}/>)}</Box>
+        </>:<>
+            <TextField select label="Platform" value={platform} onChange={e=>setPlatform(e.target.value)}>{PLATFORMS.map(p=><MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}</TextField>
+            <TextField label="Account handle or numeric ID" value={account} onChange={e=>setAccount(e.target.value)} slotProps={{htmlInput:{maxLength:100}}}/>
+            <TextField label="Followers" value={followers} onChange={e=>setFollowers(e.target.value)} slotProps={{htmlInput:{inputMode:"numeric",maxLength:16}}}/>
+        </>}
+    </Stack></DialogContent><DialogActions><Button disabled={busy} onClick={onClose}>Cancel</Button><Button disabled={busy} variant="contained" onClick={save}>Save measurement</Button></DialogActions></Dialog>;
 }
 export default function SocialEngagement(){
-    const posts=usePostStore(s=>s.posts),load=usePostStore(s=>s.load),storeError=usePostStore(s=>s.error);
-    const settings=useSettingsStore(s=>s.values),navigate=useNavigate();
-    const [tab,setTab]=useState(0),[platform,setPlatform]=useState("all"),[postId,setPostId]=useState(""),[search,setSearch]=useState(""),[from,setFrom]=useState(""),[to,setTo]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
-    const [accounts,setAccounts]=useState(readAccountInsights);
-    useEffect(()=>{const refresh=e=>{if(e.key===ACCOUNT_INSIGHTS_KEY||e.key===null)setAccounts(readAccountInsights());};window.addEventListener("storage",refresh);return()=>window.removeEventListener("storage",refresh);},[]);
-    const valid=!from||!to||from<=to,rows=valid?socialRows(posts,{platform,from,to,postId}):[];
-    const selectedPlatforms=platform==="all"?PLATFORMS:PLATFORMS.filter(p=>p.id===platform);
-    const published=posts.filter(p=>p.status==="published");
-    const comments=rows.flatMap(row=>row.comments.map(c=>({...c,row}))).filter(c=>(c.text+" "+c.username+" "+c.row.title).toLowerCase().includes(search.toLowerCase()));
-    const histories=valid?followerHistories(accounts,{platform,from,to}):[];
-    const ranking=rows.filter(r=>r.rate!==null).sort((a,b)=>b.rate-a.rate);
-    async function refresh(){
-        setBusy(true);try{await load();setAccounts(readAccountInsights());setError("");}catch(e){setError(e.message);}finally{setBusy(false);}
-    }
+    const user=useSession(s=>s.user),administrator=isAdmin(user),navigate=useNavigate();
+    const [source,setSource]=useState("API"),[platform,setPlatform]=useState("all"),[range,setRange]=useState(()=>({from:day(Date.now()-29*86400000),to:day(Date.now())}));
+    const [report,setReport]=useState(null),[control,setControl]=useState(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[tab,setTab]=useState(0),[modal,setModal]=useState(null),[history,setHistory]=useState(null);
+    const query=new URLSearchParams({source,platform,...range}).toString(),valid=Boolean(range.from&&range.to&&range.from<=range.to);
+    const refresh=useCallback(async()=>{try{const [r,c]=await Promise.all([api("/analytics/report?"+query),api("/analytics/control")]);setReport(r);setControl(c);setError("");}catch(e){setError(e.message);setReport(null);}},[query]);
+    useEffect(()=>{if(!administrator||!valid)return;let active=true;Promise.all([api("/analytics/report?"+query),api("/analytics/control")]).then(([r,c])=>{if(active){setReport(r);setControl(c);setError("");}}).catch(e=>{if(active){setError(e.message);setReport(null);}});return()=>{active=false;};},[administrator,query,valid]);
+    async function operation(path,body){setBusy(true);setError("");setNotice("");try{const r=await api(path,{method:"POST",body});if(path.endsWith("/sync"))setNotice("Read-only synchronization: "+r.saved+" saved, "+r.unavailable+" unavailable, "+r.skipped+" skipped.");await refresh();}catch(e){setError(e.message);}finally{setBusy(false);}}
+    async function download(format,table="posts"){setBusy(true);try{const blob=await api("/analytics/export?"+query+"&format="+format+"&table="+table,{responseType:"blob"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="AOSMM-"+source.toLowerCase()+"-"+table+"."+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}catch(e){setError(e.message);}finally{setBusy(false);}}
+    const current=report?.source===source&&report?.from===range.from&&report?.to===range.to&&report?.platform===platform?report:null,rows=current?.rows||[],groups=current?.platforms||[],followers=current?.followers||[];
+    if(!administrator)return <Alert severity="info">Shared social analytics and provider synchronization require an administrator account. Content and approvals reporting remains available.</Alert>;
     return <Stack spacing={2} sx={{minWidth:0}}>
-        <Alert severity="info">Online sync is not connected. Real API snapshots, public comments and account insights will appear only when available. X paid API usage is disabled. No simulated metrics.</Alert>
-        <Paper variant="outlined" sx={panel} className="analytics-controls">
-            <Tabs value={tab} onChange={(_,v)=>setTab(v)} variant="scrollable" scrollButtons="auto"><Tab label="Engagement"/><Tab label="Comments"/><Tab label="Growth & performance"/></Tabs>
-            <Box sx={{display:"flex",flexWrap:"wrap",gap:1.5,mt:2}}>
-                <TextField select size="small" label="Social platform" value={platform} onChange={e=>setPlatform(e.target.value)} sx={{minWidth:160}}><MenuItem value="all">All platforms</MenuItem>{PLATFORMS.map(p=><MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}</TextField>
-                <TextField select size="small" label="Published record" value={postId} onChange={e=>setPostId(e.target.value)} sx={{minWidth:160,maxWidth:300}}><MenuItem value="">All published records</MenuItem>{published.map(p=><MenuItem key={p.id} value={p.id}>{p.values?.title}</MenuItem>)}</TextField>
-                <TextField size="small" type="date" label="Measured from (Dubai)" value={from} onChange={e=>setFrom(e.target.value)} slotProps={{inputLabel:{shrink:true}}}/>
-                <TextField size="small" type="date" label="Measured to (Dubai)" value={to} onChange={e=>setTo(e.target.value)} slotProps={{inputLabel:{shrink:true}}}/>
-                <Button onClick={refresh} disabled={busy}>Refresh local records</Button><Button disabled title="Requires backend connection">Sync now</Button><Button onClick={()=>navigate("/settings?tab=social-accounts")}>Accounts</Button><Button disabled={!rows.length||!valid} variant="outlined" onClick={()=>exportRows(rows)}>Engagement CSV</Button><Button onClick={()=>window.print()}>Print / PDF</Button>
-            </Box><Typography variant="caption" color="text.secondary">Preferred sync interval: {settings.analyticsInterval}. Last saved snapshot: {rows.length?rows[0].measuredAt:"N/A"}. Dates filter snapshot measurements, not inferred posting dates.</Typography>
-        </Paper>
-        {(!valid||error||storeError)&&<Alert severity="error">{!valid?"Start date must not follow end date.":error||storeError}</Alert>}
+        <Paper className="analytics-controls" variant="outlined" sx={panel}><Stack spacing={2}>
+            <Stack direction="row" sx={{gap:1.5,flexWrap:"wrap",alignItems:"center"}}>
+                <TextField select size="small" label="Measurement source" value={source} onChange={e=>setSource(e.target.value)} sx={{minWidth:210}}><MenuItem value="API">Official API snapshots</MenuItem><MenuItem value="MANUAL">Manual observations</MenuItem></TextField>
+                <TextField size="small" type="date" label="From (Dubai)" value={range.from} slotProps={{inputLabel:{shrink:true}}} onChange={e=>setRange(r=>({...r,from:e.target.value}))}/>
+                <TextField size="small" type="date" label="To (Dubai)" value={range.to} slotProps={{inputLabel:{shrink:true}}} onChange={e=>setRange(r=>({...r,to:e.target.value}))}/>
+                <TextField select size="small" label="Platform" value={platform} onChange={e=>setPlatform(e.target.value)} sx={{minWidth:140}}><MenuItem value="all">All platforms</MenuItem>{PLATFORMS.map(p=><MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}</TextField>
+                <Button disabled={busy||!valid} onClick={refresh}>Refresh report</Button>
+            </Stack>
+            <Stack direction="row" sx={{flexWrap:"wrap",gap:1}}>
+                <Button variant="contained" onClick={()=>setModal("post")}>Record post metrics</Button><Button variant="outlined" onClick={()=>setModal("account")}>Record followers</Button>
+                <Button disabled={!current||busy} onClick={()=>download("csv")}>Latest posts CSV</Button><Button disabled={!current||busy} onClick={()=>download("csv","history")}>History CSV</Button><Button disabled={!current||busy} onClick={()=>download("csv","followers")}>Follower CSV</Button><Button disabled={!current||busy} onClick={()=>download("xlsx")}>Excel report</Button>
+            </Stack>
+            <Stack direction="row" sx={{flexWrap:"wrap",alignItems:"center",gap:1}}>
+                <Chip label={control?.enabled?"Automatic sync enabled":"Automatic sync off"} color={control?.enabled?"success":"default"}/>
+                <Button disabled={busy||!control} onClick={()=>operation("/analytics/control",{enabled:!control.enabled,version:control.version})}>{control?.enabled?"Disable automatic sync":"Enable automatic read-only sync"}</Button>
+                <Button variant="outlined" disabled={busy||!control} onClick={()=>operation("/analytics/sync",{})}>Sync next batch now</Button>
+            </Stack>
+            <Typography variant="caption">Synchronization reads authorized Meta analytics only; no external publishing or paid requests. Last sync: {control?.lastRunAt?date(control.lastRunAt):"Never"} · {control?.lastResult||"No result"}</Typography>
+        </Stack></Paper>
+        {!valid&&<Alert severity="warning">Choose a valid date range.</Alert>}{error&&<Alert severity="error">{error}</Alert>}{notice&&<Alert severity="info">{notice}</Alert>}
+        <Alert severity="info">{source==="API"?"Provider responses only. Missing permissions or unreturned metrics stay N/A.":"Administrator-reported observations only, not provider-verified."} Latest cumulative measurement per target in this date range; these are not gains during the period. Sources are never combined.</Alert>
+        <Paper variant="outlined" sx={{borderRadius:3,minWidth:0}}><Tabs value={tab} onChange={(_,v)=>setTab(v)} variant="scrollable" scrollButtons="auto"><Tab label="Post performance"/><Tab label="Comments"/><Tab label="Growth & performance"/></Tabs></Paper>
         {tab===0&&<>
-            <Paper variant="outlined" sx={panel}><Typography variant="h6">Performance by platform</Typography><Typography variant="caption">Latest saved snapshot per placement within date filter. N/A is not zero; totals require all included snapshots to supply the metric.</Typography><TableContainer><Table size="small" sx={{minWidth:820}}><TableHead><TableRow>{["Platform","Placements with data",...metricKeys.map(k=>labels[k])].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{selectedPlatforms.map(p=>{const r=rows.filter(x=>x.platform===p.id);return <TableRow key={p.id}><TableCell><Box sx={{display:"flex",gap:1,alignItems:"center"}}><SocialPlatformIcon platform={p.id}/>{p.name}</Box></TableCell><TableCell>{r.length}</TableCell>{metricKeys.map(k=><TableCell key={k}>{display(totalMetric(r,k))}</TableCell>)}</TableRow>;})}</TableBody></Table></TableContainer></Paper>
-            <Paper variant="outlined" sx={panel}><Typography variant="h6">Individual post performance</Typography>{!rows.length?<Alert severity="info" sx={{mt:2}}>No verified API snapshots available for these filters.</Alert>:<TableContainer><Table size="small" sx={{minWidth:850}}><TableHead><TableRow>{["Post","Platform","Measured UTC",...metricKeys.map(k=>labels[k]),"Engagement / reach","Source"].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map(r=><TableRow key={r.key}><TableCell><Button onClick={()=>navigate("/manage-posts?postId="+encodeURIComponent(r.postId))}>{r.title}</Button></TableCell><TableCell>{PLATFORM_LABELS[r.platform]}</TableCell><TableCell>{r.measuredAt}</TableCell>{metricKeys.map(k=><TableCell key={k}>{display(r.metrics[k])}</TableCell>)}<TableCell>{r.rate===null?"N/A":r.rate.toFixed(2)+"%"}</TableCell><TableCell>{r.url?<Button href={r.url} target="_blank" rel="noopener noreferrer">Open post</Button>:"N/A"}</TableCell></TableRow>)}</TableBody></Table></TableContainer>}</Paper>
+            <Box sx={{display:"grid",gridTemplateColumns:{xs:"repeat(2,minmax(0,1fr))",md:"repeat(4,minmax(0,1fr))"},gap:2}}>{["likes","comments","shares","reach","impressions","views","reactions","reposts"].map(k=><Paper key={k} variant="outlined" sx={panel}><Typography color="text.secondary" variant="body2">{names[k]}</Typography><Typography variant="h5" sx={{color:"#0B1D36",fontWeight:700}}>{display(current?.totals[k]?.value)}</Typography><Typography variant="caption">{current?.totals[k]?.available??0} / {rows.length} targets measured</Typography></Paper>)}</Box>
+            <Paper variant="outlined" sx={panel}><Typography variant="h6">Platform performance</Typography><Typography variant="caption">Complete totals only; summed post reach is not unique audience.</Typography><TableContainer><Table size="small" sx={{minWidth:850}}><TableHead><TableRow>{["Platform","Measured targets",...metrics.map(k=>names[k])].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{groups.filter(g=>platform==="all"||platform===g.platform).map(g=><TableRow key={g.platform}><TableCell><SocialPlatformIcon platform={g.platform}/> {PLATFORM_LABELS[g.platform]}</TableCell><TableCell>{g.count}</TableCell>{metrics.map(k=><TableCell key={k}>{display(g.metrics[k].value)}</TableCell>)}</TableRow>)}</TableBody></Table></TableContainer>
+            {groups.some(g=>g.metrics.likes.value!==null)&&<Box sx={{height:220}}><ResponsiveContainer width="100%" height="100%"><BarChart data={groups.filter(g=>g.metrics.likes.value!==null).map(g=>({platform:PLATFORM_LABELS[g.platform],likes:g.metrics.likes.value}))}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="platform"/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey="likes" fill="#D4AF37"/></BarChart></ResponsiveContainer></Box>}</Paper>
+            <Paper variant="outlined" sx={panel}><Typography variant="h6">Individual post performance</Typography>{!rows.length?<Alert severity="info" sx={{mt:1}}>{source==="API"?"No verified API snapshots available for these filters.":"No manual observations available for these filters."}</Alert>:<TableContainer><Table size="small" sx={{minWidth:1040}}><TableHead><TableRow>{["Post","Platform","Measured (Dubai)",...metrics.map(k=>names[k]),"Engagement","Rate / reach","History"].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map(r=><TableRow key={r.targetId}><TableCell><Button onClick={()=>navigate("/manage-posts?postId="+encodeURIComponent(r.postId))}>{r.title}</Button><Typography variant="caption" display="block">Rev {r.revisionNumber} · {r.externalPostId}</Typography></TableCell><TableCell>{PLATFORM_LABELS[r.platform]}</TableCell><TableCell>{date(r.measuredAt)}</TableCell>{metrics.map(k=><TableCell key={k}>{display(r.metrics[k])}</TableCell>)}<TableCell>{display(r.engagement)}</TableCell><TableCell>{r.rate===null?"N/A":r.rate.toFixed(2)+"%"}</TableCell><TableCell><Button onClick={()=>setHistory(r.targetId)}>View history</Button></TableCell></TableRow>)}</TableBody></Table></TableContainer>}</Paper>
         </>}
-        {tab===1&&<Paper variant="outlined" sx={panel}><Typography variant="h6">Public comments</Typography><TextField fullWidth size="small" label="Search comments, users and posts" value={search} onChange={e=>setSearch(e.target.value)} sx={{my:2}}/>{comments.length?comments.map(c=><Box key={c.row.key+":"+c.id} sx={{p:2,border:1,borderColor:"divider",mb:1,borderRadius:2,overflowWrap:"anywhere"}}><Box sx={{display:"flex",gap:1,alignItems:"center",flexWrap:"wrap"}}><SocialPlatformIcon platform={c.row.platform}/><Typography fontWeight={600}>{c.username}</Typography><Chip size="small" label={day(c.createdAt)}/></Box><Typography variant="caption">{c.row.title}</Typography><Typography sx={{whiteSpace:"pre-wrap",my:1}}>{c.text}</Typography><Typography variant="caption">Likes: {display(c.likes)}</Typography>{c.row.url&&<Button href={c.row.url} target="_blank" rel="noopener noreferrer">Open original post</Button>}</Box>):<Alert severity="info">No actual comment records available. Comment counts do not imply access to comment text; permissions vary by platform.</Alert>}<Typography variant="caption">Read-only. No private messages, automatic replies or moderation.</Typography></Paper>}
+        {tab===1&&<Paper variant="outlined" sx={panel}><Typography variant="h6">Public comments</Typography><Alert severity="info">No actual comment records are retrieved in Step 23. Comment and reply counts are available in post performance when measured. No comment text, private messages or automatic replies are collected.</Alert></Paper>}
         {tab===2&&<>
-            <Paper variant="outlined" sx={panel}><Typography variant="h6">Follower growth</Typography>
-            {!histories.length&&<Alert severity="info" sx={{my:1}}>Account-level follower history is not connected. No inferred growth.</Alert>}
-            <Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr",md:"repeat(2,minmax(0,1fr))"},gap:1}}>
-            {selectedPlatforms.map(p=>{const groups=histories.filter(h=>h.platform===p.id);return <Paper key={p.id} variant="outlined" sx={{p:1.5,minWidth:0}}><SocialPlatformIcon platform={p.id}/><Typography fontWeight={600}>{p.name}</Typography>{groups.length?groups.map(g=><Box key={g.key} sx={{mt:1}}><Typography variant="caption">{g.account}</Typography><Typography>Followers: {display(g.current)} · Growth: {g.change===null?"N/A":g.change.toLocaleString()}</Typography>{g.points.length>1&&<Box sx={{height:180}}><ResponsiveContainer width="100%" height="100%"><LineChart data={g.points}><XAxis dataKey="date" tick={{fontSize:10}}/><YAxis allowDecimals={false}/><Tooltip/><Line type="monotone" dataKey="followers" stroke="#B98A2D"/></LineChart></ResponsiveContainer></Box>}</Box>):<><Typography color="text.secondary">Followers: N/A</Typography><Typography color="text.secondary">Growth: N/A</Typography></>}</Paper>;})}</Box></Paper>
-            <Paper variant="outlined" sx={panel}><Typography variant="h6">Observed posting times (Dubai)</Typography><Typography variant="caption">Requires at least three comparable posts in the same platform and hour. Uses recorded publishing times and engagement / reach; descriptive, not a guarantee.</Typography>{selectedPlatforms.map(p=>{const times=postingTimes(rows,p.id);return <Box key={p.id} sx={{mt:1}}><Typography fontWeight={600}>{p.name}</Typography>{times.length?times.slice(0,3).map(t=><Typography key={t.hour} variant="body2">{t.hour}:00 · average {t.average.toFixed(2)}% ({t.count} posts)</Typography>):<Typography color="text.secondary">Not enough comparable data.</Typography>}</Box>;})}</Paper>
-            <Paper variant="outlined" sx={panel}><Typography variant="h6">Campaign engagement</Typography>{rows.some(r=>r.campaign)?<TableContainer><Table size="small"><TableHead><TableRow>{["Campaign","Platform","Snapshots","Likes","Comments","Shares"].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{[...new Set(rows.map(r=>r.campaign).filter(Boolean))].flatMap(c=>selectedPlatforms.map(p=>{const items=rows.filter(r=>r.campaign===c&&r.platform===p.id);return items.length?<TableRow key={c+":"+p.id}><TableCell>{c}</TableCell><TableCell>{p.name}</TableCell><TableCell>{items.length}</TableCell>{["likes","comments","shares"].map(k=><TableCell key={k}>{display(totalMetric(items,k))}</TableCell>)}</TableRow>:null;}))}</TableBody></Table></TableContainer>:<Typography color="text.secondary">No measured campaign engagement available.</Typography>}</Paper>
-            <Paper variant="outlined" sx={panel}><Typography variant="h6">Top-performing content</Typography><Typography variant="caption">Ranked only within a platform by (likes + comments + shares) / reach. No cross-platform ranking.</Typography>{selectedPlatforms.map(p=><Box key={p.id} sx={{mt:2}}><Typography fontWeight={600}>{p.name}</Typography>{ranking.filter(r=>r.platform===p.id).length?ranking.filter(r=>r.platform===p.id).slice(0,5).map(r=><Typography key={r.key} variant="body2">{r.title}: {r.rate.toFixed(2)}%</Typography>):<Typography color="text.secondary" variant="body2">Performance rankings are unavailable until comparable real data is connected.</Typography>}</Box>)}</Paper>
+            <Paper variant="outlined" sx={panel}><Typography variant="h6">Follower growth</Typography><Box sx={{display:"grid",gridTemplateColumns:{xs:"1fr",md:"repeat(2,minmax(0,1fr))"},gap:1}}>{PLATFORMS.filter(p=>platform==="all"||p.id===platform).map(p=><Paper key={p.id} variant="outlined" sx={{p:1.5,minWidth:0}}><SocialPlatformIcon platform={p.id}/><Typography fontWeight={600}>{p.name}</Typography>{followers.some(g=>g.platform===p.id)?followers.filter(g=>g.platform===p.id).map(g=><Box key={g.accountId} sx={{mt:1,minWidth:0}}><Typography variant="caption">{g.accountId}</Typography><Typography>Followers: {display(g.current)} · Growth: {display(g.change)}</Typography>{g.points.length>1&&<Box sx={{height:180}}><ResponsiveContainer width="100%" height="100%"><LineChart data={g.points.map(v=>({date:day(v.measuredAt),followers:v.followers}))}><XAxis dataKey="date" tick={{fontSize:10}}/><YAxis allowDecimals={false}/><Tooltip/><Line type="monotone" dataKey="followers" stroke="#D4AF37"/></LineChart></ResponsiveContainer></Box>}</Box>):<Typography color="text.secondary">Followers: N/A · Growth: N/A</Typography>}</Paper>)}</Box></Paper>
+            <Paper variant="outlined" sx={panel}><Typography variant="h6">Campaign engagement</Typography>{!current?.campaigns.length?<Typography color="text.secondary">No measured campaign engagement available.</Typography>:<TableContainer><Table size="small"><TableHead><TableRow>{["Campaign","Platform","Targets","Likes","Comments","Shares","Reach"].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{current.campaigns.map(c=><TableRow key={c.campaign+":"+c.platform}><TableCell>{c.campaign}</TableCell><TableCell>{PLATFORM_LABELS[c.platform]}</TableCell><TableCell>{c.count}</TableCell>{["likes","comments","shares","reach"].map(k=><TableCell key={k}>{display(c.metrics[k].value)}</TableCell>)}</TableRow>)}</TableBody></Table></TableContainer>}</Paper>
+            <Paper variant="outlined" sx={panel}><Typography variant="h6">Top-performing content</Typography><Typography variant="caption">Only within each platform by likes + comments + shares / reach, when all four inputs are known.</Typography>{PLATFORMS.filter(p=>platform==="all"||p.id===platform).map(p=><Box key={p.id} sx={{mt:1}}><Typography fontWeight={600}>{p.name}</Typography>{rows.filter(r=>r.platform===p.id&&r.rate!==null).sort((a,b)=>b.rate-a.rate).slice(0,5).map(r=><Typography key={r.targetId}>{r.title}: {r.rate.toFixed(2)}%</Typography>)}{!rows.some(r=>r.platform===p.id&&r.rate!==null)&&<Typography color="text.secondary">Not enough comparable measurements.</Typography>}</Box>)}</Paper>
         </>}
+        {modal&&<ManualDialog kind={modal} onClose={()=>setModal(null)} onSaved={()=>{setModal(null);setSource("MANUAL");setNotice("Manual observation saved.");if(source==="MANUAL")void refresh();}}/>}
+        {history&&<Dialog open onClose={()=>setHistory(null)} fullWidth maxWidth="md"><DialogTitle>Historical post measurements</DialogTitle><DialogContent><TableContainer><Table size="small"><TableHead><TableRow>{["Measured (Dubai)",...metrics.map(k=>names[k])].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{current?.history.filter(r=>r.targetId===history).map(r=><TableRow key={r.id}><TableCell>{date(r.measuredAt)}</TableCell>{metrics.map(k=><TableCell key={k}>{display(r.metrics[k])}</TableCell>)}</TableRow>)}</TableBody></Table></TableContainer></DialogContent><DialogActions><Button onClick={()=>setHistory(null)}>Close</Button></DialogActions></Dialog>}
     </Stack>;
 }

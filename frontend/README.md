@@ -30,3 +30,6 @@ caption and verified account, explicitly authorize a supported scheduled
 publication or reserve a manual handoff, and refresh the outcome. An uncertain
 or interrupted request is never automatically replayed. The existing approval,
 content management, layout and five-platform planning UI are retained.
+
+## Step 23
+Analytics → Social media insights now reads SQL-backed, source-separated measurements. Administrators can record counts, filter and export reports, and opt in to read-only synchronization. Missing data remains N/A.

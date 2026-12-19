@@ -37,6 +37,9 @@ model User {
   auditEvents AuditEvent[]
   workspacePosts Post[]
   dispatches PublicationDispatch[]
+  analyticsPosts AnalyticsPostSnapshot[]
+  analyticsAccounts AnalyticsAccountSnapshot[]
+  analyticsControls AnalyticsControl[]
 }
 
 model UserRole {
@@ -75,6 +78,7 @@ model SocialPlatform {
   accounts SocialAccount[]
   connection SocialConnection?
   targets PostTarget[]
+  analyticsAccounts AnalyticsAccountSnapshot[]
 }
 
 model SocialAccount {
@@ -348,5 +352,62 @@ model PublicationDispatch {
   updatedAt DateTime @updatedAt
   queuePlan QueuePlan @relation(fields:[targetId],references:[targetId],onDelete:NoAction,onUpdate:NoAction)
   actor User @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  analytics AnalyticsPostSnapshot[]
   @@index([state,updatedAt])
+}
+
+
+// Step 23: immutable cumulative observations, not invented metrics.
+model AnalyticsPostSnapshot {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  targetId String @db.NVarChar(36)
+  source String @db.NVarChar(16)
+  actorId String? @db.NVarChar(36)
+  measuredAt DateTime
+  capturedAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  likes BigInt?
+  reactions BigInt?
+  comments BigInt?
+  shares BigInt?
+  reposts BigInt?
+  quotes BigInt?
+  views BigInt?
+  reach BigInt?
+  impressions BigInt?
+  saves BigInt?
+  clicks BigInt?
+  dispatch PublicationDispatch @relation(fields:[targetId],references:[targetId],onDelete:NoAction,onUpdate:NoAction)
+  actor User? @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@unique([targetId,source,measuredAt])
+  @@index([source,measuredAt])
+}
+
+model AnalyticsAccountSnapshot {
+  id String @id @default(uuid()) @db.NVarChar(36)
+  platformId String @db.NVarChar(24)
+  accountId String @db.NVarChar(180)
+  source String @db.NVarChar(16)
+  actorId String? @db.NVarChar(36)
+  measuredAt DateTime
+  capturedAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  followers BigInt
+  platform SocialPlatform @relation(fields:[platformId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  actor User? @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@unique([platformId,accountId,source,measuredAt])
+  @@index([source,measuredAt])
+}
+
+model AnalyticsControl {
+  id String @id @db.NVarChar(16)
+  enabled Boolean @default(false)
+  version Int @default(1)
+  actorId String? @db.NVarChar(36)
+  cursor String? @db.NVarChar(36)
+  runId String? @db.NVarChar(36)
+  leaseUntil DateTime?
+  nextRunAt DateTime?
+  lastRunAt DateTime?
+  lastResult String? @db.NVarChar(180)
+  updatedAt DateTime @updatedAt
+  actor User? @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
 }

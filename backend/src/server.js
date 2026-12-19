@@ -5,13 +5,14 @@ import { createDatabase } from "./database/client.js";
 import { createAuth } from "./modules/auth/service.js";
 import { createWorkspace } from "./modules/workspace/service.js";
 import { createStorage } from "./modules/workspace/storage.js";
+import { createAnalytics } from "./modules/analytics/service.js";
 import { createExecution } from "./modules/execution/service.js";
 import { createSocial } from "./modules/social/service.js";
 import { createQueue } from "./modules/queue/service.js";
 import { startQueueWorker } from "./modules/queue/worker.js";
 import { startServer } from "./http/server.js";
 
-let database,worker,executionWorker;
+let database,worker,executionWorker,analyticsWorker;
 try {
     const config = readConfig();
     const logger = createLogger(config.logLevel);
@@ -22,15 +23,17 @@ try {
     const storage=auth?createStorage():null;
     const workspace=auth?createWorkspace(database.prisma,auth,storage,queue):null;
     const execution=auth?createExecution(database.prisma,auth,storage,process.env.AOSMM_AUTH_KEY):null;
-    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace,queue,social,execution});
+    const analytics=auth?createAnalytics(database.prisma,auth,process.env.AOSMM_AUTH_KEY):null;
+    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace,queue,social,execution,analytics});
     if(queue)worker=startQueueWorker(queue,logger);
     if(execution)executionWorker=startQueueWorker(execution,logger);
+    if(analytics)analyticsWorker=startQueueWorker(analytics,logger,60_000);
     let closing = false;
     async function shutdown(signal) {
         if (closing) return;
         closing = true;
         logger.info("shutdown_started",{signal});
-        try { await executionWorker?.stop();await worker?.stop();await runtime.stop();await database.close();logger.info("shutdown_complete"); }
+        try { await analyticsWorker?.stop();await executionWorker?.stop();await worker?.stop();await runtime.stop();await database.close();logger.info("shutdown_complete"); }
         catch { process.exitCode=1;logger.error("shutdown_failed"); }
     }
     process.once("SIGINT",()=>void shutdown("SIGINT"));
@@ -41,6 +44,7 @@ try {
         void shutdown("server_error");
     });
 } catch (error) {
+    await analyticsWorker?.stop().catch(()=>{});
     await executionWorker?.stop().catch(()=>{});
     await worker?.stop().catch(()=>{});
     await database?.close().catch(()=>{});

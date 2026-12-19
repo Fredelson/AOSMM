@@ -1,8 +1,8 @@
 {
   "name": "aosmm-backend",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "private": true,
-  "description": "AOSMM Step 22 \u2014 approval-gated publishing execution",
+  "description": "AOSMM Step 23 \u2014 historical social analytics and reporting",
   "type": "module",
   "engines": {
     "node": ">=24.7.0",
@@ -28,7 +28,8 @@
     "workspace:live": "node --env-file-if-exists=.env scripts/live-workspace-check.mjs",
     "queue:live": "node --env-file-if-exists=.env scripts/live-queue-check.mjs",
     "social:live": "node --env-file-if-exists=.env scripts/live-social-check.mjs",
-    "execution:live": "node --env-file-if-exists=.env scripts/live-execution-check.mjs"
+    "execution:live": "node --env-file-if-exists=.env scripts/live-execution-check.mjs",
+    "analytics:live": "node --env-file-if-exists=.env scripts/live-analytics-check.mjs"
   },
   "dependencies": {
     "@prisma/adapter-mssql": "7.10.1",

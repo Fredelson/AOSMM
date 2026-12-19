@@ -52,3 +52,6 @@ Supported Facebook and Threads posts can make one authorized external
 request; Instagram and unsupported media have a tracked manual fallback.
 Existing approvals alone cannot dispatch. See [execution workflow and safety
 model](docs/step22-execution.md).
+
+## Step 23
+See [social analytics and reporting](docs/step23-analytics.md). Run npm run analytics:live using existing administrator JSON on stdin, or Test-Step-23.ps1 for all checks.
