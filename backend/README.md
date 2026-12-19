@@ -55,3 +55,6 @@ model](docs/step22-execution.md).
 
 ## Step 23
 See [social analytics and reporting](docs/step23-analytics.md). Run npm run analytics:live using existing administrator JSON on stdin, or Test-Step-23.ps1 for all checks.
+
+## Step 24
+See [local workflow automation](docs/step24-automation.md). n8n is optional; the application defaults to disabled notification delivery.

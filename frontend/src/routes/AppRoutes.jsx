@@ -15,6 +15,7 @@ import ManagePostsPage from "../pages/manage-posts/ManagePostsPage";
 import SettingsPage from "../pages/settings/SettingsPage";
 import CampaignsPage from "../pages/planning/CampaignsPage";
 import PublishingQueuePage from "../pages/planning/PublishingQueuePage";
+import AutomationPage from "../pages/automation/AutomationPage";
 import AnalyticsPage from "../pages/analytics/AnalyticsPage";
 
 // A fresh navigation intent (including query-only changes) initializes the target page.
@@ -47,6 +48,7 @@ export default function AppRoutes() {
             <Route path="/campaigns" element={<CampaignsPage/>}/>
             <Route path="/publishing-queue" element={adminPage(<PublishingQueuePage/>)}/>
             <Route path="/analytics" element={<AnalyticsPage/>}/>
+            <Route path="/automation" element={adminPage(<AutomationPage/>)}/>
             <Route path="/settings" element={adminPage(<RoutedPage Page={SettingsPage}/>)}/>
             <Route path="/import-browser" element={adminPage(<ImportBrowserPage/>)}/>
             <Route path="/database-reviews" element={adminPage(<DatabaseReviewsPage/>)}/>

@@ -88,7 +88,7 @@ export async function revokeSession(id,current){
     if(current){sessionStorage.setItem('aosmm.signedout','1');clear();channel?.postMessage('changed');}
 }
 export const isAdmin=user=>Boolean(user?.roles?.includes('ADMINISTRATOR'));
-export const adminPaths=new Set(['/settings','/approval-center','/users','/audit','/publishing-queue','/database-reviews','/import-browser']);
+export const adminPaths=new Set(['/automation','/settings','/approval-center','/users','/audit','/publishing-queue','/database-reviews','/import-browser']);
 // Check revocation on focus and periodically, without persisting credentials.
 export async function checkSession(){
     if(useSession.getState().status!=='signedIn')return;

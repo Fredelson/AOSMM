@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Alpha Omega Social Media Marketing Manager API",
-    "version": "0.23.0",
-    "description": "Local approval-gated publishing and opt-in read-only historical analytics. No public registration or paid API."
+    "version": "0.24.0",
+    "description": "Local approval-gated publishing, historical analytics, and optional notification-only workflow automation."
   },
   "servers": [
     {
@@ -375,7 +375,9 @@
                         "dataMigrationEnabled",
                         "liveAnalyticsEnabled",
                         "currentMode",
-                        "platforms"
+                        "platforms",
+                        "localAutomationAvailable",
+                        "automationRequiresOptIn"
                       ],
                       "properties": {
                         "service": {
@@ -420,6 +422,12 @@
                           }
                         },
                         "publicationExecutionEnabled": {
+                          "type": "boolean"
+                        },
+                        "localAutomationAvailable": {
+                          "type": "boolean"
+                        },
+                        "automationRequiresOptIn": {
                           "type": "boolean"
                         }
                       }
@@ -2916,6 +2924,298 @@
             }
           }
         ]
+      }
+    },
+    "/api/v1/automation/control": {
+      "get": {
+        "summary": "Read notification configuration (no secret)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Administrator/CSRF required"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "post": {
+        "summary": "Save local automation configuration",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Administrator/CSRF required"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-AOSMM-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "approvalAlerts": {
+                    "type": "boolean"
+                  },
+                  "publishingAlerts": {
+                    "type": "boolean"
+                  },
+                  "analyticsAlerts": {
+                    "type": "boolean"
+                  },
+                  "key": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "clearKey": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "version",
+                  "enabled",
+                  "approvalAlerts",
+                  "publishingAlerts",
+                  "analyticsAlerts"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/automation/jobs": {
+      "get": {
+        "summary": "List durable notification delivery records",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Administrator/CSRF required"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "PENDING",
+                "SENDING",
+                "DELIVERED",
+                "UNCERTAIN",
+                "FAILED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/automation/test": {
+      "post": {
+        "summary": "Queue one diagnostic notification",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Administrator/CSRF required"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-AOSMM-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/automation/jobs/{eventId}/retry": {
+      "post": {
+        "summary": "Explicitly retry an uncertain or failed notification",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Sign-in required"
+          },
+          "403": {
+            "description": "Administrator/CSRF required"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-AOSMM-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2
+                  },
+                  "confirmation": {
+                    "type": "string",
+                    "const": "RETRY_NOTIFICATION"
+                  }
+                },
+                "required": [
+                  "attempts",
+                  "confirmation"
+                ]
+              }
+            }
+          }
+        }
       }
     }
   },

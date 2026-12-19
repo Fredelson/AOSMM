@@ -33,3 +33,6 @@ content management, layout and five-platform planning UI are retained.
 
 ## Step 23
 Analytics → Social media insights now reads SQL-backed, source-separated measurements. Administrators can record counts, filter and export reports, and opt in to read-only synchronization. Missing data remains N/A.
+
+## Step 24
+Administrator-only Workflow Automation manages local n8n notification delivery, encrypted shared key, trigger switches, delivery history and explicit reviewed retry.

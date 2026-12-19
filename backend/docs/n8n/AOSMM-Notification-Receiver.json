@@ -1,0 +1,61 @@
+{
+  "name": "AOSMM Notification Receiver (local only)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "aosmm-events",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "620fe5cc-0e73-42e9-9bf4-933c2e3bdfa7",
+      "name": "AOSMM Event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "b7d236fb-9e2e-44e9-a971-bb384ce3a04e"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { accepted: $json.body.notificationOnly === true && $json.body.schemaVersion === 1 && typeof $json.body.eventId === 'string', eventId: $json.body.eventId } }}",
+        "options": {}
+      },
+      "id": "de1f0b02-5ce5-481f-87c9-44b220a8e9fe",
+      "name": "Acknowledge Notification",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        260,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "AOSMM Event": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "pinData": {},
+  "tags": []
+}

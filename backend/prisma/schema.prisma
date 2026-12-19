@@ -40,6 +40,7 @@ model User {
   analyticsPosts AnalyticsPostSnapshot[]
   analyticsAccounts AnalyticsAccountSnapshot[]
   analyticsControls AnalyticsControl[]
+  automationControls AutomationControl[]
 }
 
 model UserRole {
@@ -325,7 +326,9 @@ model AuditEvent {
   detailsJson String? @db.NVarChar(Max)
   createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
   actor User? @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  automationJob AutomationJob?
   @@index([entityType,entityId,createdAt])
+  @@index([action,createdAt])
 }
 
 // A spent token is retained until the session expires to detect replay.
@@ -410,4 +413,30 @@ model AnalyticsControl {
   lastResult String? @db.NVarChar(180)
   updatedAt DateTime @updatedAt
   actor User? @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+}
+
+// Step 24: one durable notification per immutable audit event.
+model AutomationControl {
+  id String @id @db.NVarChar(16)
+  enabled Boolean @default(false)
+  version Int @default(1)
+  actorId String? @db.NVarChar(36)
+  encryptedKey String? @db.NVarChar(600)
+  enabledAt DateTime?
+  approvalAlerts Boolean @default(true)
+  publishingAlerts Boolean @default(true)
+  analyticsAlerts Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  actor User? @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+}
+model AutomationJob {
+  eventId String @id @db.NVarChar(36)
+  configurationVersion Int
+  state String @default("PENDING") @db.NVarChar(20)
+  attempts Int @default(0)
+  reason String @db.NVarChar(80)
+  createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
+  updatedAt DateTime @updatedAt
+  event AuditEvent @relation(fields:[eventId],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@index([state,configurationVersion,createdAt])
 }
