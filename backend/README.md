@@ -33,3 +33,6 @@ Run after the installer:
 - Never use `prisma migrate dev`, `db push`, or `migrate reset` against AOSMM.
 
 The existing /health, /ready, /capabilities and /openapi.json paths remain. Readiness deliberately reports 503 until a future real publishing worker exists. New auth/admin APIs are documented in OpenAPI and docs/step18-api.md.
+
+## Step 19
+The authenticated SQL-backed content/media workspace is documented in [Step 19 workspace](docs/step19-workspace.md). Run the consolidated installer on the existing Step 18 database; never use migrate reset or db push. Run `npm run verify` for offline tests, and `npm run workspace:live` with administrator credentials passed securely on stdin by the installer. Actual publishing remains disabled.

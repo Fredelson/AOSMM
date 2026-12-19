@@ -31,7 +31,7 @@ export default function MediaLibraryDialog({ files, contentType, onClose, onAdd 
     const visible = library.filter(file => `${displayName(file)} ${file.name}`.toLowerCase().includes(search.trim().toLowerCase()) &&
         (filter === "all" || getMediaType(file) === filter));
     // Import real files, independently of the current post's media restrictions.
-    function importFiles(event) {
+    async function importFiles(event) {
         const incoming = Array.from(event.target.files ?? []);
         const messages = [];
         const seen = new Set(library.map(getFileKey));
@@ -45,9 +45,9 @@ export default function MediaLibraryDialog({ files, contentType, onClose, onAdd 
             seen.add(key);
             return true;
         });
-        addFiles(valid);
-        setErrors(messages);
         event.target.value = "";
+        try{await addFiles(valid);}catch(e){messages.push(e.message);}
+        setErrors(messages);
     }
     // Disable incompatible files and enforce available capacity.
     function reason(file) {
@@ -78,12 +78,12 @@ export default function MediaLibraryDialog({ files, contentType, onClose, onAdd 
         </DialogTitle>
         <DialogContent dividers>
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 2 }}>
-                <Typography variant="caption" color="text.secondary">Local library · {library.length} files</Typography>
+                <Typography variant="caption" color="text.secondary">Shared library · {library.length} files</Typography>
                 <Button type="button" variant="outlined" onClick={() => inputRef.current?.click()}>Import Files</Button>
                 <input ref={inputRef} type="file" hidden multiple accept={Object.values(MEDIA_ACCEPT).flat().join(",")} onChange={importFiles} />
             </Box>
             {status === "loading" && <Alert severity="info">Loading or saving media…</Alert>}
-            {status === "error" && <Alert severity="error" action={<Button onClick={retry}>Retry</Button>}>Storage unavailable: {storageError}. Unsaved media may be lost on refresh.</Alert>}
+            {status === "error" && <Alert severity="error" action={<Button onClick={retry}>Retry</Button>}>Storage unavailable: {storageError}. The server did not confirm all uploads.</Alert>}
             <MediaLibraryToolbar search={search} onSearch={setSearch} filter={filter} onFilter={setFilter} />
             {errors.length > 0 && <Alert severity="warning" onClose={() => setErrors([])} sx={{ mb: 2, overflowWrap: "anywhere" }}>
                 {errors.map((message, index) => <Typography key={index} variant="body2">{message}</Typography>)}

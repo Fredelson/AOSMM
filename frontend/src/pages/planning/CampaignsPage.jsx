@@ -21,6 +21,6 @@ export default function CampaignsPage() {
         <Box sx={{display:"grid",gap:2,gridTemplateColumns:{xs:"1fr",md:"repeat(2,minmax(0,1fr))",xl:"repeat(3,minmax(0,1fr))"}}}>
             {groups.map(g=><Paper key={g.name} variant="outlined" sx={{p:2.5,borderRadius:3,minWidth:0}}><Typography variant="h6" sx={{overflowWrap:"anywhere"}}>{g.name}</Typography><Typography variant="body2" color="text.secondary">{g.posts.length} saved posts</Typography><Stack direction="row" useFlexGap spacing={1} sx={{my:2,flexWrap:"wrap"}}>{g.platforms.map(p=><Chip key={p} size="small" label={p}/>)}</Stack><Typography>Pending approval: {g.pending}</Typography><Typography>Scheduled: {g.scheduled}</Typography><Typography>Published records: {g.published}</Typography><Typography variant="caption" color="text.secondary">External engagement: N/A until connected</Typography><Box sx={{display:"flex",gap:1,mt:2,flexWrap:"wrap"}}><Button variant="contained" onClick={()=>create(g.name)}>Add content</Button><Button onClick={()=>navigate("/manage-posts?campaign="+encodeURIComponent(g.name))}>View posts</Button></Box></Paper>)}
         </Box>
-        {status==="loading"?<Typography>Loading local records…</Typography>:!groups.length&&!error&&<Alert severity="info">No matching campaigns. Create a campaign post to get started.</Alert>}
+        {status==="loading"?<Typography>Loading shared records…</Typography>:!groups.length&&!error&&<Alert severity="info">No matching campaigns. Create a campaign post to get started.</Alert>}
     </Stack>;
 }

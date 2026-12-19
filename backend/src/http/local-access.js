@@ -24,7 +24,7 @@ export function localAccess(config,authenticationEnabled=false) {
                 callback(null,origin !== undefined && allowed.has(origin));
             },
             methods:authenticationEnabled?["GET","HEAD","OPTIONS","POST","PATCH","DELETE"]:["GET","HEAD","OPTIONS"],
-            allowedHeaders:authenticationEnabled?["Content-Type","Authorization","X-AOSMM-Request"]:["Content-Type"],
+            allowedHeaders:authenticationEnabled?["Content-Type","Authorization","X-AOSMM-Request","X-AOSMM-Filename","X-AOSMM-Mime","X-AOSMM-Last-Modified","X-AOSMM-Display-Name"]:["Content-Type"],
             exposedHeaders:["X-Request-Id","RateLimit","RateLimit-Policy","Retry-After"],
             credentials:authenticationEnabled,
             maxAge:600,

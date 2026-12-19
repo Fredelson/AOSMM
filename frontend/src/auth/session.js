@@ -12,14 +12,16 @@ const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('aosmm-a
 if(channel)channel.onmessage=()=>clear();
 // Cookie rotation is serialized across tabs for browsers supporting Web Locks.
 const exclusive=fn=>navigator.locks?navigator.locks.request('aosmm-auth-cookie',fn):fn();
-async function request(path,{method='GET',body,token}={}){
+async function request(path,{method='GET',body,token,binary,headers={},responseType}={}){
     let response;
     try{
         response=await fetch(apiBase+path,{method,credentials:'include',cache:'no-store',headers:{
-            'X-AOSMM-Request':'1',...(body!==undefined?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})
-        },...(body!==undefined?{body:JSON.stringify(body)}:{})});
+            'X-AOSMM-Request':'1',...(body!==undefined?{'Content-Type':'application/json'}:{}),...(binary?{'Content-Type':'application/octet-stream'}:{}),...headers,...(token?{Authorization:'Bearer '+token}:{})
+        },...(binary?{body:binary}:body!==undefined?{body:JSON.stringify(body)}:{})});
     }catch{throw new Error('Cannot reach the local AOSMM API. Start the backend and try again.');}
-    const payload=await response.json();
+    if(response.ok&&responseType==='blob')return response.blob();
+    let payload;
+    try{payload=await response.json();}catch{throw Object.assign(new Error('Invalid response from the local API.'),{status:response.status});}
     if(!response.ok||!payload.ok)throw Object.assign(new Error(payload.error?.message||'Request failed.'),{status:response.status,code:payload.error?.code});
     return payload.data;
 }
@@ -61,16 +63,20 @@ export async function signOut(){
         sessionStorage.setItem('aosmm.signedout','1');clear();channel?.postMessage('changed');
     }
 }
+export const sessionGeneration=()=>generation;
+export function requireSessionGeneration(expected){if(expected!==generation||!useSession.getState().user)throw Error("Session changed. Sign in and retry.");}
 export async function api(path,options={}){
-    const before=useSession.getState().user?.id;
+    const before=useSession.getState().user?.id,started=generation;
     if(!accessToken||!before)throw Error('Sign in to continue.');
     const original=accessToken;
-    try{return await request(path,{...options,token:original});}
+    try{const result=await request(path,{...options,token:original});if(started!==generation)throw Error('Session changed.');return result;}
     catch(error){
         if(error.code!=='AUTH_REQUIRED')throw error;
         if(original===accessToken)await refresh();
         if(useSession.getState().user?.id!==before)throw new Error('Session changed.',{cause:error});
-        return request(path,{...options,token:accessToken});
+        const result=await request(path,{...options,token:accessToken});
+        if(started!==generation)throw Error('Session changed.',{cause:error});
+        return result;
     }
 }
 export async function changePassword(current,next){
@@ -82,7 +88,7 @@ export async function revokeSession(id,current){
     if(current){sessionStorage.setItem('aosmm.signedout','1');clear();channel?.postMessage('changed');}
 }
 export const isAdmin=user=>Boolean(user?.roles?.includes('ADMINISTRATOR'));
-export const adminPaths=new Set(['/settings','/approval-center','/users','/audit','/publishing-queue','/database-reviews']);
+export const adminPaths=new Set(['/settings','/approval-center','/users','/audit','/publishing-queue','/database-reviews','/import-browser']);
 // Check revocation on focus and periodically, without persisting credentials.
 export async function checkSession(){
     if(useSession.getState().status!=='signedIn')return;

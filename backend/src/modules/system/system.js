@@ -24,7 +24,7 @@ export function readiness(database = "not_configured",authEnabled=false) {
     };
 }
 
-export function capabilities(authEnabled=false) {
+export function capabilities(authEnabled=false,workspaceEnabled=false) {
     return {
         service:SERVICE.name,
         apiVersion:SERVICE.apiVersion,
@@ -34,9 +34,9 @@ export function capabilities(authEnabled=false) {
         publicRegistrationEnabled:false,
         automaticPublishingEnabled:false,
         paidApiUsageEnabled:false,
-        dataMigrationEnabled:false,
+        dataMigrationEnabled:workspaceEnabled,
         liveAnalyticsEnabled:false,
-        currentMode:authEnabled?"authenticated_local_planning":"database_foundation_read_only",
+        currentMode:workspaceEnabled?"shared_sql_workspace":authEnabled?"authenticated_local_planning":"database_foundation_read_only",
         platforms:platformCapabilities()
     };
 }

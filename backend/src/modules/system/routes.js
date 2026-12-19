@@ -5,7 +5,7 @@ import { success,failure } from "../../http/responses.js";
 import { health,readiness,capabilities } from "./system.js";
 const openapi = JSON.parse(readFileSync(new URL("../../../docs/openapi.json",import.meta.url),"utf8"));
 
-export function systemRoutes(databaseStatus = async()=> "not_configured", authEnabled=false) {
+export function systemRoutes(databaseStatus = async()=> "not_configured", authEnabled=false,workspaceEnabled=false) {
     const router = Router({caseSensitive:true,strict:true});
     router.get("/health",(req,res)=>success(req,res,health()));
     // Readiness deliberately returns a non-2xx status until dependencies exist.
@@ -13,7 +13,7 @@ export function systemRoutes(databaseStatus = async()=> "not_configured", authEn
         ok:false,error:{code:"NOT_READY",message:"The server is running; Publishing remains disabled."},
         data:readiness(await databaseStatus(),authEnabled),requestId:req.requestId
     }));
-    router.get("/capabilities",(req,res)=>success(req,res,capabilities(authEnabled)));
+    router.get("/capabilities",(req,res)=>success(req,res,capabilities(authEnabled,workspaceEnabled)));
     router.get("/openapi.json",(_req,res)=>res.status(200).json(openapi));
     router.all(["/health","/ready","/capabilities","/openapi.json"],(req,res)=>{
         res.setHeader("Allow","GET, HEAD, OPTIONS");

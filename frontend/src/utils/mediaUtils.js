@@ -26,7 +26,7 @@ import {
 export function isBrowserFile(file) {
     return (
         typeof File !== "undefined" &&
-        file instanceof File
+        (file instanceof File || (file?.remote===true && typeof file.mediaId==="string" && typeof file.name==="string" && Number.isFinite(file.size)))
     );
 }
 
@@ -129,6 +129,7 @@ export function formatFileSize(bytes) {
  * This is not a cryptographic file hash.
  */
 export function getFileKey(file) {
+    if(file?.remote===true)return file.mediaId;
     return JSON.stringify([
         file.name,
         file.size,

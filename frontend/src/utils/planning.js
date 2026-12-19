@@ -40,7 +40,7 @@ export function queueState(post,paused,now=Date.now()) {
     if(paused)return "Paused (local preference)";
     if(post.values?.platforms?.includes("x"))return "X requires manual / authorized paid integration";
     if(post.status==="scheduled"&&Date.parse(post.scheduledAt)<=now)return "Schedule passed · not published";
-    return "Approved locally · backend not connected";
+    return "Approved · publishing worker not connected";
 }
 export function campaignGroups(posts) {
     const groups=new Map();

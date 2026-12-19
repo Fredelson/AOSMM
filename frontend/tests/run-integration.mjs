@@ -104,7 +104,7 @@ try{
         if(message.method==="Runtime.exceptionThrown")errors.push(message.params.exceptionDetails.exception?.description||message.params.exceptionDetails.text);
     });
     await command("Runtime.enable");await command("Page.enable");
-    // Mock only the authentication API in this disposable browser profile.
+    // Mock authentication and SQL workspace API contracts in this disposable browser profile.
     // Real password/JWT/authorization tests are run by the backend suite and live installer test.
     await command("Page.addScriptToEvaluateOnNewDocument",{source:`(()=>{
         const original=window.fetch.bind(window);
@@ -120,6 +120,7 @@ try{
             if(url.pathname.endsWith("/auth/me"))return respond(200,user);
             if(url.pathname.endsWith("/admin/local-decisions"))return user.roles.includes("ADMINISTRATOR")?respond(200,JSON.parse(options.body).items.map(x=>({id:"browser-test-"+x.id,fingerprint:x.fingerprint}))):respond(403,null,{code:"FORBIDDEN",message:"Administrator required"});
             if(url.pathname.endsWith("/auth/logout")){sessionStorage.setItem("test-signedout","1");return respond(200,{signedOut:true});}
+            if(url.pathname.includes("/workspace/"))return (await import("/tests/workspace-mock.js")).workspaceMock(url,options,user,respond);
             if(url.pathname.endsWith("/admin/users"))return respond(200,[user]);
             if(url.pathname.endsWith("/admin/activity")||url.pathname.endsWith("/auth/sessions"))return respond(200,[]);
             return respond(404,null,{code:"NOT_FOUND",message:"Not found"});
@@ -132,7 +133,7 @@ try{
     assert(tests.results.every(r=>r.ok),"Repository checks failed");
     const fixture=tests.fixture;
     await check("Dashboard shows persisted counts, title, configured handle and no sample data",async()=>{
-        await visit("/dashboard");await has("Saved browser records");await has("Saved scheduled records");await has("@integration-fb");
+        await visit("/dashboard");await has("Shared database records");await has("Saved scheduled records");await has("@integration-fb");
         assert(!await evaluate("document.body.innerText.includes('Sample data')"),"Mock dashboard still visible");
     });
     await check("Calendar route loads saved calendar events",async()=>{
@@ -145,7 +146,7 @@ try{
         assert(!await evaluate("document.querySelector('tbody').innerText.includes('Integration draft')"),"Status link not filtered");
     });
     await check("Approval Center actual confirm persists a manual decision",async()=>{
-        await visit("/approval-center?postId="+encodeURIComponent(fixture.pendingId));await has("Batch pending");await click("approve");await has("Confirm approve");await click("Confirm");await has("Post changes saved locally.");
+        await visit("/approval-center?postId="+encodeURIComponent(fixture.pendingId));await has("Batch pending");await click("approve");await has("Confirm approve");await click("Confirm");await has("Post changes saved.");
         await visit("/manage-posts?postId="+encodeURIComponent(fixture.pendingId));await has("Scheduled");
         const status=await evaluate(`(async()=>{const r=await import('/src/utils/postDatabase.js');return (await r.readPosts()).find(p=>p.id===${JSON.stringify(fixture.pendingId)}).status})()`);
         assert(status==="scheduled","Approval was not persisted");
@@ -157,16 +158,16 @@ try{
         await has("0 removed; 1 protected by saved posts.");
     });
     await check("Create Content saves and submits through the actual wizard",async()=>{
-        await visit("/create-content");await has("Local drafts and approval requests");
+        await visit("/create-content");await has("Shared drafts and approval requests");
         await until(()=>evaluate(`(()=>{const input=document.querySelector('input[name="title"]');if(!input)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Wizard UI integration draft');input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`),"title field");
-        await click("Save as Draft");await has("Draft saved locally.");
+        await click("Save as Draft");await has("Draft saved.");
         const savedDraft=await evaluate(`(async()=>{const r=await import('/src/utils/postDatabase.js');return (await r.readPosts()).find(p=>p.values.title==='Wizard UI integration draft')?.status})()`);
         assert(savedDraft==="draft","UI draft not persisted");
         await click("Next Step");
         await until(()=>evaluate(`(()=>{const b=document.querySelector('input[aria-label="Select Facebook"]');if(!b||b.disabled||!b.getClientRects().length)return false;b.click();return true;})()`),"select Facebook");
         await click("Next Step");
         await until(()=>evaluate(`(()=>{const b=document.querySelector('input[aria-label="Publish After Approval"]');if(!b||!b.getClientRects().length)return false;b.click();return true;})()`),"after approval schedule");
-        await click("Review & Submit");await click("Submit for Approval");await has("Submitted for approval locally.");
+        await click("Review & Submit");await click("Submit for Approval");await has("Submitted for administrator approval.");
         await visit("/approval-center");await has("Wizard UI integration draft");
     });
     await check("Analytics renders real records and reporting controls",async()=>{
@@ -176,7 +177,7 @@ try{
         await visit("/settings?tab=social-accounts");await has("Save public account identifiers");await until(()=>evaluate("[...document.querySelectorAll('input')].some(i=>i.value==='@integration-fb')"),"saved handle");
     });
     await check("Global search opens the exact saved post",async()=>{
-        await visit("/dashboard");await has("Saved browser records");
+        await visit("/dashboard");await has("Shared database records");
         await until(()=>evaluate(`(()=>{const i=document.querySelector('input[aria-label="Search pages, posts and media"]');if(!i)return false;i.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'Batch pending');i.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`),"global search field");
         await until(()=>evaluate(`(()=>{const option=[...document.querySelectorAll('[role="option"]')].find(e=>e.textContent.trim()==="Batch pending");if(!option)return false;option.click();return true;})()`),"global search result");
         await until(()=>evaluate("location.search.includes("+JSON.stringify(fixture.pendingId)+")"),"exact post link");
@@ -194,7 +195,7 @@ try{
         await visit("/campaigns");await has("Dubai winter");await click("View posts");await has("Campaign: Dubai winter");await has("Five channel campaign");
     });
     await check("Publishing queue pause setting persists without external job",async()=>{
-        await visit("/publishing-queue");await has("No external publishing worker");await click("Pause future publishing");await has("Future publishing pause preference is enabled");await click("Resume preference");await has("Publishing still requires manual approval");
+        await visit("/publishing-queue");await has("No external publishing worker");await click("Pause future publishing");await has("Future publishing pause preference is enabled");await click("Resume preference");await has("Publishing still requires administrator approval");
     });
     await check("Five-account settings and unavailable social data interface",async()=>{
         await visit("/settings?tab=social-accounts");await has("Threads account");await has("X (Twitter) account");await has("Paid API disabled");
@@ -232,6 +233,7 @@ try{
         await evaluate("sessionStorage.removeItem('test-role');true");
         await visit("/users");await has("Create staff account");await has("Integration Administrator");
     });
+    await check("Administrator sees browser migration scan",async()=>{await visit("/import-browser");await has("Scan browser records");await click("Scan browser records");await has("media records found.");});
     if(errors.length)failures.push("Uncaught browser errors: "+errors.join("\n"));
 }catch(error){failures.push(error.stack||error.message);}
 finally{
@@ -241,4 +243,4 @@ finally{
     try{rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}catch(e){console.warn("Temporary test profile cleanup:",e.message);}
 }
 if(failures.length){console.error("\nFAILED TESTS\n"+failures.join("\n"));for(const item of children)console.error(item.output.slice(-4000));process.exitCode=1;}
-else console.log("\nAll Step 15 browser and workflow checks passed (disposable test profile).");
+else console.log("\nAll Step 19 browser and workflow checks passed (disposable test profile).");

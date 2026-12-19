@@ -2,6 +2,7 @@
  * Existing IndexedDB names, IDs, values, files and history are preserved.
  */
 import { create } from "zustand";
+import { createSqlPostStore } from "./sqlWorkspaceStores";
 import { readPosts, writePost, updatePostSchedule, mutatePosts, insertRepeats } from "../utils/postDatabase";
 import { createContentSchema } from "../schemas/createContentSchema";
 import { recurrenceRecords, assertSchedule } from "../utils/planning";
@@ -111,5 +112,6 @@ export const createPostStore = (authorize=authorizeLocalReview) => create((set) 
         }),
     };
 });
-const usePostStore=createPostStore();
+// Legacy factory above is retained only for migration regression tests.
+const usePostStore=createSqlPostStore();
 export default usePostStore;

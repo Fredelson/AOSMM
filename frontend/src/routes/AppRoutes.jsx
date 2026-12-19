@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { Box,CircularProgress } from "@mui/material";
 import { initializeSession,useSession,isAdmin,checkSession } from "../auth/session";
+import ImportBrowserPage from "../pages/auth/ImportBrowserPage";
 import LoginPage from "../pages/auth/LoginPage";
 import { UsersPage,ActivityPage,SessionsPage,DatabaseReviewsPage } from "../pages/auth/AccountPages";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
@@ -47,6 +48,7 @@ export default function AppRoutes() {
             <Route path="/publishing-queue" element={adminPage(<PublishingQueuePage/>)}/>
             <Route path="/analytics" element={<AnalyticsPage/>}/>
             <Route path="/settings" element={adminPage(<RoutedPage Page={SettingsPage}/>)}/>
+            <Route path="/import-browser" element={adminPage(<ImportBrowserPage/>)}/>
             <Route path="/database-reviews" element={adminPage(<DatabaseReviewsPage/>)}/>
             <Route path="/users" element={adminPage(<UsersPage/>)}/>
             <Route path="/audit" element={adminPage(<ActivityPage/>)}/>

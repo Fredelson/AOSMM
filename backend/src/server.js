@@ -3,6 +3,8 @@ import { readConfig } from "./config/environment.js";
 import { createLogger } from "./utils/logger.js";
 import { createDatabase } from "./database/client.js";
 import { createAuth } from "./modules/auth/service.js";
+import { createWorkspace } from "./modules/workspace/service.js";
+import { createStorage } from "./modules/workspace/storage.js";
 import { startServer } from "./http/server.js";
 
 let database;
@@ -11,7 +13,8 @@ try {
     const logger = createLogger(config.logLevel);
     database = createDatabase();
     const auth=database.prisma?createAuth(database.prisma,process.env.AOSMM_AUTH_KEY):null;
-    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth});
+    const workspace=auth?createWorkspace(database.prisma,auth,createStorage()):null;
+    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace});
     let closing = false;
     async function shutdown(signal) {
         if (closing) return;

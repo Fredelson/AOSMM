@@ -2,7 +2,7 @@
 import { createContentSchema } from "../schemas/createContentSchema";
 import { scheduleInstant, validateSchedule } from "./scheduleUtils";
 export const labels = {draft:"Draft",pendingApproval:"Pending approval",approved:"Approved",rejected:"Rejected",scheduled:"Scheduled",published:"Published",failed:"Failed"};
-export const editable = p => ["draft","pendingApproval","approved","scheduled","rejected","failed"].includes(p.status);
+export const editable = p => p.canEdit!==false && ["draft","pendingApproval","approved","scheduled","rejected","failed"].includes(p.status);
 // A monotonic timestamp is also the optimistic concurrency token.
 export function nextPostTimestamp(post) {
     const previous = Date.parse(post?.updatedAt);

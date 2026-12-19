@@ -1,5 +1,6 @@
 /** Step 9.2: shared persistent library with session fallback and serialized writes. */
 import { create } from "zustand";
+import { createSqlMediaStore } from "./sqlWorkspaceStores";
 import { getFileKey, validateMediaFile } from "../utils/mediaUtils";
 import { CONTENT_TYPES } from "../constants/contentTypes";
 import { readMedia, saveMedia, editMedia } from "../utils/mediaDatabase";
@@ -12,7 +13,7 @@ const valid = file => !validateMediaFile(file, CONTENT_TYPES.POST);
 function merge(files) {
     return [...new Map(files.filter(valid).map(file => [getFileKey(file), file])).values()];
 }
-const useMediaLibraryStore = create((set, get) => ({
+export const createLocalMediaStore = () => create((set, get) => ({
     files: [], records: [], status: "loading", error: "",
     // Serialize hydration and writes, including retries. Keep unsaved files in memory.
     hydrate: () => {
@@ -58,4 +59,5 @@ const useMediaLibraryStore = create((set, get) => ({
         return get().hydrate();
     },
 }));
+const useMediaLibraryStore=createSqlMediaStore();
 export default useMediaLibraryStore;

@@ -1,5 +1,6 @@
 /** Step 8.10: read-only selected-day list, derived from the same filtered events as the grid. */
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import useMediaObjectUrl from "../../hooks/useMediaObjectUrl";
 import { Box, Paper, Typography, ButtonBase, Chip } from "@mui/material";
 import { CalendarDays, Image, Video, FileText, ChevronRight, Clock } from "lucide-react";
 import dayjs from "dayjs";
@@ -10,18 +11,10 @@ import { getContentTypeLabel } from "../../constants/contentTypes";
 const statuses = { draft: "Draft", pendingApproval: "Pending approval", approved: "Approved", rejected: "Rejected", scheduled: "Scheduled", published: "Published", failed: "Failed" };
 // Each image owns a temporary URL; video-only posts use a clear video indicator.
 function Thumbnail({ media }) {
-    const file = media.find(item => item instanceof Blob && item.type.startsWith("image/")) || media[0];
-    const isImage = file instanceof Blob && file.type.startsWith("image/");
-    const [preview, setPreview] = useState(null);
+    const file = media.find(item => item?.type && item.type.startsWith("image/")) || media[0];
+    const isImage = Boolean(file) && file.type.startsWith("image/");
     const [failed, setFailed] = useState(null);
-    useEffect(() => {
-        if (!isImage) return;
-        const url = URL.createObjectURL(file);
-        let active = true;
-        queueMicrotask(() => { if (active) setPreview({ file, url }); });
-        return () => { active = false; URL.revokeObjectURL(url); };
-    }, [file, isImage]);
-    const url = preview?.file === file ? preview.url : null;
+    const {url}=useMediaObjectUrl(isImage?file:null);
     const Icon = file?.type?.startsWith("video/") ? Video : file ? Image : FileText;
     return <Box sx={{ width: 64, height: 78, flexShrink: 0, position: "relative", bgcolor: "#F1F5F9", borderRadius: 1, overflow: "hidden", display: "grid", placeItems: "center", color: "#64748B" }}>
         {isImage && url && failed !== url ? <Box component="img" src={url} alt={file.name || "Saved flyer"} onError={() => setFailed(url)} sx={{ width: "100%", height: "100%", objectFit: "contain" }}/> : <Icon size={24} aria-label={file?.type?.startsWith("video/") ? "Video attachment" : file ? "Media attachment" : "Text-only post"}/>}

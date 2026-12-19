@@ -35,6 +35,7 @@ model User {
   media        MediaAsset[]
   notifications Notification[]
   auditEvents AuditEvent[]
+  workspacePosts Post[]
 }
 
 model UserRole {
@@ -96,9 +97,15 @@ model MediaAsset {
   contentType String @db.NVarChar(100)
   sizeBytes BigInt
   sha256 String @db.Char(64)
+  workspaceManaged Boolean @default(false)
+  displayName String? @db.NVarChar(200)
+  sourceLastModified BigInt?
+  archivedAt DateTime?
+  workspaceVersion Int @default(0)
   createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
   uploadedBy User @relation(fields:[uploadedById],references:[id],onDelete:NoAction,onUpdate:NoAction)
   revisions RevisionMedia[]
+  @@index([workspaceManaged,archivedAt,id])
 }
 
 model Post {
@@ -106,7 +113,15 @@ model Post {
   createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
   updatedAt DateTime @updatedAt
   archivedAt DateTime?
+  workspaceOwnerId String? @db.NVarChar(36)
+  workspaceStatus String? @db.NVarChar(24)
+  workspaceVersion Int @default(0)
+  workspaceHistoryJson String? @db.NVarChar(Max)
+  workspaceSourceKey String? @db.NVarChar(200)
+  workspaceLegacyJson String? @db.NVarChar(Max)
+  workspaceOwner User? @relation(fields:[workspaceOwnerId],references:[id],onDelete:NoAction,onUpdate:NoAction)
   revisions PostRevision[]
+  @@index([workspaceOwnerId,archivedAt,id])
 }
 
 // Revisions are the approval boundary. Editing content will create a new revision.
@@ -120,6 +135,7 @@ model PostRevision {
   caption String @db.NVarChar(Max)
   campaign String? @db.NVarChar(160)
   expiresAt DateTime?
+  workspaceJson String? @db.NVarChar(Max)
   createdAt DateTime @default(dbgenerated("SYSUTCDATETIME()"))
   post Post @relation(fields:[postId],references:[id],onDelete:NoAction,onUpdate:NoAction)
   author User @relation(fields:[authorId],references:[id],onDelete:NoAction,onUpdate:NoAction)

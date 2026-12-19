@@ -4,7 +4,8 @@
 // Existing local workflow regression uses a deliberately injected test-only decision service.
 import { createPostStore } from "../src/stores/usePostStore";
 const usePostStore=createPostStore(async posts=>posts.map((p)=>({id:"test-"+p.id,fingerprint:"test-fingerprint"})));
-import useMediaLibraryStore from "../src/stores/useMediaLibraryStore";
+import {createLocalMediaStore} from "../src/stores/useMediaLibraryStore";
+const useMediaLibraryStore=createLocalMediaStore();
 import useSettingsStore from "../src/stores/useSettingsStore";
 import { DEFAULT_CONTENT_FORM_VALUES } from "../src/constants/contentForm";
 import { readPosts, writePost } from "../src/utils/postDatabase";

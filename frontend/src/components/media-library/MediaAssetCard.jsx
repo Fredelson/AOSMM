@@ -19,7 +19,7 @@ function Preview({ url, video, name }) {
 }
 export default function MediaAssetCard({ record }) {
     const { url, failed } = useMediaObjectUrl(record.file);
-    const type = getMediaType(record.file instanceof File ? record.file : { });
+    const type = getMediaType(record.file);
     // MIME and extension fallback for structured-cloned Blob records.
     const video = type === "video" || String(record.type || "").startsWith("video/") || /\.(mp4|mov|webm)$/i.test(record.name || "");
     const Icon = video ? Video : Image;

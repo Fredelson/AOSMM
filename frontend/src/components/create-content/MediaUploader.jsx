@@ -234,7 +234,7 @@ function MediaUploadArea({
             ) {
                 onChange(nextFiles);
                 // Retain accepted uploads in the persistent library.
-                addFiles(nextFiles);
+                addFiles(nextFiles.filter(file=>!file.remote)).catch(()=>{});
             }
 
             // Display unique rejection messages.

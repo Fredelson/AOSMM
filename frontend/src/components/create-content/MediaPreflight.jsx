@@ -1,4 +1,5 @@
 /** Local media preflight: dimensions are descriptive, not API acceptance claims. */
+import { mediaBlob } from "../../api/workspace";
 import { useEffect,useState } from "react";
 import { Box,Typography } from "@mui/material";
 import { useWatch } from "react-hook-form";
@@ -8,14 +9,16 @@ function FileInfo({file}) {
     useEffect(()=>{
         let active=true,dispose=()=>{};
         const finish=text=>{if(active)setResult({file,text});};
+        mediaBlob(file).then(blob=>{if(!active)return;
         if(getMediaType(file)==="image"){
-            createImageBitmap(file).then(bitmap=>{finish(`${bitmap.width} × ${bitmap.height} px`);bitmap.close();}).catch(()=>finish("Dimensions unavailable"));
+            createImageBitmap(blob).then(bitmap=>{finish(`${bitmap.width} × ${bitmap.height} px`);bitmap.close();}).catch(()=>finish("Dimensions unavailable"));
         } else if(getMediaType(file)==="video"){
-            const url=URL.createObjectURL(file),video=document.createElement("video");
+            const url=URL.createObjectURL(blob),video=document.createElement("video");
             video.preload="metadata"; video.onloadedmetadata=()=>finish(`${video.videoWidth} × ${video.videoHeight} px · ${Number.isFinite(video.duration)?video.duration.toFixed(1)+" s":"duration unavailable"}`);
             video.onerror=()=>finish("Video metadata unavailable"); video.src=url;
             dispose=()=>{video.onloadedmetadata=null;video.onerror=null;video.removeAttribute("src");video.load();URL.revokeObjectURL(url);};
         }
+        }).catch(()=>finish("Media unavailable"));
         return()=>{active=false;dispose();};
     },[file]);
     return <Typography variant="caption" sx={{display:"block",overflowWrap:"anywhere"}}>{file.name} · {formatFileSize(file.size)} · {result?.file===file?result.text:"Checking metadata…"}</Typography>;

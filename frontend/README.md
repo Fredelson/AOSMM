@@ -9,3 +9,6 @@ Browser IndexedDB/localStorage names and existing records are retained. They are
 npm run lint — ESLint
 npm run build — production build
 npm run test:integration — disposable Chromium/Chrome/Edge browser regression; test-only auth response interception is confined to the test runner. Set AOSMM_TEST_BROWSER to the browser executable if discovery fails. Actual authentication is tested by backend and local SQL/HTTP tests.
+
+## Step 19
+Posts and media now use the protected SQL workspace API; the existing navy/gold UI, dashboards, planning and approval workflows remain. After sign-in, choose **Import Browser Data** as administrator to copy old IndexedDB records (on the original localhost address/browser profile). All imported posts require fresh approval; originals remain intact. Settings and templates are still browser-local.

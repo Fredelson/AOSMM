@@ -16,7 +16,7 @@ import {
     ChartNoAxesCombined,
     FolderKanban,
     ListChecks,
-    Users, ShieldCheck, KeyRound,
+    Users, ShieldCheck, KeyRound, Database,
 } from "lucide-react";
 
 // Official application navigation
@@ -50,6 +50,7 @@ export const navigationItems = [
     {title:"Publishing Queue",path:"/publishing-queue",icon:ListChecks},
     { title: "Approval Center", path: "/approval-center", icon: ClipboardCheck },
     { title: "Analytics & Reporting", path: "/analytics", icon: ChartNoAxesCombined },
+    {title:"Import Browser Data",path:"/import-browser",icon:Database},
     {title:"User Management",path:"/users",icon:Users},
     {title:"Audit Activity",path:"/audit",icon:ShieldCheck},
     {title:"My Sessions",path:"/sessions",icon:KeyRound},

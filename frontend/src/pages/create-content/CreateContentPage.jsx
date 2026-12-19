@@ -164,7 +164,7 @@ export default function CreateContentPage() {
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         let active = true;
-        load().then(() => { if (active) setReady(true); }).catch(() => { if (active) toast.error("Unable to load local posts. Refresh to retry."); });
+        load().then(() => { if (active) setReady(true); }).catch(() => { if (active) toast.error("Unable to load shared posts. Refresh to retry."); });
         const timer = setInterval(() => setNow(Date.now()), 1000);
         return () => { active = false; clearInterval(timer); };
     }, [load]);
@@ -176,13 +176,13 @@ export default function CreateContentPage() {
             const post = await save(snapshot, status, draftRecord);
             if (status === "draft") {
                 setDraftRecord(post);
-                toast.success("Draft saved locally.");
+                toast.success("Draft saved.");
             } else {
                 setReview(null);
                 setDraftRecord(null);
                 reset({ ...DEFAULT_CONTENT_FORM_VALUES, media: [], platforms: [] });
                 setActiveStep(WIZARD_STEPS.CONTENT);
-                toast.success("Submitted for approval locally. Nothing published.");
+                toast.success("Submitted for administrator approval. Nothing published.");
             }
         } catch (error) {
             toast.error(error.message || "Unable to save content.");
@@ -337,9 +337,9 @@ export default function CreateContentPage() {
 
             {/* Local draft access alongside the dedicated Manage Posts module. */}
             <Paper variant="outlined" sx={{ p: 2, borderRadius: "12px" }}>
-                <Typography variant="subtitle2">Local drafts and approval requests</Typography>
+                <Typography variant="subtitle2">Shared drafts and approval requests</Typography>
                 <Typography variant="body2">{posts.filter(p => p.status === "pendingApproval").length} pending approval</Typography>
-                {posts.filter(p => p.status === "draft").map(post => <Box key={post.id} sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mt: 1 }}>
+                {posts.filter(p => p.status === "draft" && p.canEdit!==false).map(post => <Box key={post.id} sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mt: 1 }}>
                     <Typography sx={{ overflowWrap: "anywhere" }}>{post.values.title || "Untitled draft"}</Typography>
                     <Button disabled={busy || isNavigating} onClick={() => restoreDraft(post)}>Restore draft</Button>
                 </Box>)}

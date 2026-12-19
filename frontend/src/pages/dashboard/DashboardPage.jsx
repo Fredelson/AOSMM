@@ -24,7 +24,7 @@ export default function DashboardPage() {
     const planner = useMemo(() => plannerRecords(posts), [posts]);
     const pending = posts.filter(p => p.status === "pendingApproval").length;
     return <Stack spacing={DASHBOARD_CONFIG.sectionGap} sx={{width:"100%",minWidth:0}}>
-        <Typography variant="caption" color="text.secondary" sx={{textAlign:"right"}}>Saved browser records · Actual publishing not connected</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{textAlign:"right"}}>Shared database records · Actual publishing not connected</Typography>
         {status === "loading" && <LinearProgress aria-label="Loading saved posts"/>}
         {status === "error" && <Alert severity="error" action={<Button onClick={()=>void load().catch(()=>{})}>Retry</Button>}>{error} Last available records may be shown.</Alert>}
         <DashboardStats stats={dashboardMetrics(posts,status==="ready")}/>

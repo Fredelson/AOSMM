@@ -1,5 +1,6 @@
 /** Step 8.8: read-only details for an original saved calendar post. */
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import useMediaObjectUrl from "../../hooks/useMediaObjectUrl";
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { X } from "lucide-react";
 import SocialPlatformIcon from "../common/SocialPlatformIcon";
@@ -7,17 +8,9 @@ import { getContentTypeLabel } from "../../constants/contentTypes";
 
 // Each attachment owns its object URL; closing the dialog releases it.
 function Attachment({ file, index }) {
-    const [preview, setPreview] = useState(null);
     const [failed, setFailed] = useState(null);
-    const supported = file instanceof Blob && /^(image|video)\//.test(file.type);
-    useEffect(() => {
-        if (!supported) return;
-        const url = URL.createObjectURL(file);
-        let active = true;
-        queueMicrotask(() => { if (active) setPreview({ file, url }); });
-        return () => { active = false; URL.revokeObjectURL(url); };
-    }, [file, supported]);
-    const url = preview?.file === file ? preview.url : null;
+    const supported = Boolean(file) && /^(image|video)\//.test(file.type);
+    const {url}=useMediaObjectUrl(supported?file:null);
     const name = file?.name || `Attachment ${index + 1}`;
     const style = { width: "100%", maxHeight: 420, objectFit: "contain", display: "block", bgcolor: "#F5F7FA" };
     return <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, overflow: "hidden" }}>

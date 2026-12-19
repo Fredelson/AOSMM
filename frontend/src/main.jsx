@@ -40,26 +40,34 @@ import useMediaLibraryStore from "./stores/useMediaLibraryStore";
 import usePostStore from "./stores/usePostStore";
 import useSettingsStore from "./stores/useSettingsStore";
 import { subscribeChanges } from "./utils/localSync";
+import { useSession } from "./auth/session";
 
-// Initial hydration and cross-tab refresh. Reads never migrate or erase data.
-const refreshPosts = () => void usePostStore.getState().load().catch(() => {});
-const refreshMedia = () => void useMediaLibraryStore.getState().hydrate();
-const refreshSettings = () => useSettingsStore.getState().reload();
-refreshPosts();
-refreshMedia();
-const unsubscribe = subscribeChanges(kind => {
-    if (kind === "posts") refreshPosts();
-    if (kind === "media") refreshMedia();
-    if (kind === "settings") refreshSettings();
+// Do not fetch or display shared data until the authenticated identity is known.
+const active=()=>{const s=useSession.getState();return s.status==="signedIn"&&!s.user.mustChangePassword;};
+const refreshPosts=()=>{if(active())void usePostStore.getState().load().catch(()=>{});};
+const refreshMedia=()=>{if(active())void useMediaLibraryStore.getState().hydrate().catch(()=>{});};
+const refreshSettings=()=>useSettingsStore.getState().reload();
+let currentUser=null;
+const unsubscribeSession=useSession.subscribe(state=>{
+    const next=active()?state.user.id:null;
+    if(next!==currentUser){
+        currentUser=next;usePostStore.getState().reset();useMediaLibraryStore.getState().reset();
+        if(next){refreshPosts();refreshMedia();refreshSettings();}
+    }
 });
-const onFocus = () => { refreshPosts(); refreshMedia(); refreshSettings(); };
-const onStorage = event => { if (event.key === "aosmm.settings.v1") refreshSettings(); };
-window.addEventListener("focus", onFocus);
-window.addEventListener("storage", onStorage);
-if (import.meta.hot) import.meta.hot.dispose(() => {
-    unsubscribe();
-    window.removeEventListener("focus", onFocus);
-    window.removeEventListener("storage", onStorage);
+const unsubscribe=subscribeChanges(kind=>{
+    if(kind==="posts")refreshPosts();
+    if(kind==="media")refreshMedia();
+    if(kind==="settings")refreshSettings();
+});
+const onFocus=()=>{refreshPosts();refreshMedia();refreshSettings();};
+const onStorage=event=>{if(event.key==="aosmm.settings.v1")refreshSettings();};
+const poll=setInterval(()=>{refreshPosts();refreshMedia();},30_000);
+window.addEventListener("focus",onFocus);
+window.addEventListener("storage",onStorage);
+if(import.meta.hot)import.meta.hot.dispose(()=>{
+    unsubscribe();unsubscribeSession();clearInterval(poll);
+    window.removeEventListener("focus",onFocus);window.removeEventListener("storage",onStorage);
 });
 import theme from "./theme";
 import "./index.css";

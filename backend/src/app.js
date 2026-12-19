@@ -9,9 +9,10 @@ import { requestContext } from "./http/request-context.js";
 import { localAccess } from "./http/local-access.js";
 import { success,failure,errorHandler } from "./http/responses.js";
 import { authRoutes } from "./modules/auth/routes.js";
+import { workspaceRoutes } from "./modules/workspace/routes.js";
 import { systemRoutes } from "./modules/system/routes.js";
 
-export function createApp({config=readConfig(),logger=createLogger(config.logLevel),databaseStatus=async()=> "not_configured",auth=null}={}) {
+export function createApp({config=readConfig(),logger=createLogger(config.logLevel),databaseStatus=async()=> "not_configured",auth=null,workspace=null}={}) {
     const app = express();
     app.disable("x-powered-by");
     app.set("trust proxy",false);
@@ -43,8 +44,9 @@ export function createApp({config=readConfig(),logger=createLogger(config.logLev
         res.setHeader("Allow","GET, HEAD, OPTIONS");
         return failure(req,res,405,"METHOD_NOT_ALLOWED","This endpoint is read-only.");
     });
-    app.use(SERVICE.apiPrefix,systemRoutes(databaseStatus,Boolean(auth)));
+    app.use(SERVICE.apiPrefix,systemRoutes(databaseStatus,Boolean(auth),Boolean(workspace)));
     if(auth)app.use(SERVICE.apiPrefix,authRoutes(auth,config));
+    if(auth&&workspace)app.use(SERVICE.apiPrefix+"/workspace",workspaceRoutes(workspace,auth,config));
 
     // No placeholder mutation endpoints, credential endpoints, or fake successes.
     app.use((req,res)=>failure(req,res,404,"NOT_FOUND","API endpoint not found."));

@@ -1,8 +1,8 @@
 {
   "name": "aosmm-backend",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "private": true,
-  "description": "AOSMM Step 18 — local authentication and user management",
+  "description": "AOSMM Step 19 \u2014 SQL-backed content and media workspace",
   "type": "module",
   "engines": {
     "node": ">=24.7.0",
@@ -24,7 +24,8 @@
     "db:verify": "node --env-file-if-exists=.env scripts/live-auth-check.mjs",
     "auth:bootstrap": "node --env-file-if-exists=.env scripts/bootstrap-admin.mjs",
     "auth:live": "node --env-file-if-exists=.env scripts/live-auth-check.mjs",
-    "auth:diagnostics": "node scripts/auth-diagnostics.mjs"
+    "auth:diagnostics": "node scripts/auth-diagnostics.mjs",
+    "workspace:live": "node --env-file-if-exists=.env scripts/live-workspace-check.mjs"
   },
   "dependencies": {
     "@prisma/adapter-mssql": "7.10.1",

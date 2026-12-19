@@ -11,10 +11,10 @@ import useMediaObjectUrl from "../../hooks/useMediaObjectUrl";
 import { getFileKey, getMediaType, validateMediaFile, formatFileSize } from "../../utils/mediaUtils";
 import { CONTENT_TYPES } from "../../constants/contentTypes";
 import { MEDIA_ACCEPT } from "../../constants/mediaConfig";
-import { readPosts } from "../../utils/postDatabase";
+import { mediaBlob } from "../../api/workspace";
 
 const label = r => r.displayName || r.name;
-const kind = r => getMediaType(r.file instanceof File ? r.file : new File([r.file], r.name, { type: r.type, lastModified: r.lastModified }));
+const kind = r => getMediaType(r.file instanceof File || r.file?.remote ? r.file : new File([r.file], r.name, { type: r.type, lastModified: r.lastModified }));
 const date = r => new Date(r.uploadedAt).toLocaleDateString("en-GB");
 // A preview owns its temporary URL and releases it when closed.
 function Preview({ record }) {
@@ -25,8 +25,8 @@ function Preview({ record }) {
     if (!url) return <Typography>Loading preview…</Typography>;
     return kind(record) === "video" ? <Box component="video" src={url} controls onError={() => setBad(true)} sx={sx}/> : <Box component="img" src={url} alt={label(record)} onError={() => setBad(true)} sx={sx}/>;
 }
-function download(record) {
-    const url = URL.createObjectURL(record.file);
+async function download(record) {
+    const url = URL.createObjectURL(await mediaBlob(record.file));
     const a = document.createElement("a"); a.href = url; a.download = record.name; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
@@ -67,12 +67,9 @@ export default function MediaLibraryPage() {
         try {
             if (dialog.mode === "rename") await editRecords([dialog.record.id], name.trim());
             else {
-                // Fail closed if saved posts cannot be read. Metadata identity matches the existing library key.
-                const posts = await readPosts();
-                const used = new Set(posts.flatMap(p => (p.values?.media || []).map(getFileKey)));
-                const safe = dialog.ids.filter(id => !used.has(id));
-                if (safe.length) await editRecords(safe);
-                setMessage(`${safe.length} removed; ${dialog.ids.length-safe.length} protected by saved posts.`);
+                // Server checks references, ownership and optimistic versions atomically.
+                const result=await editRecords(dialog.ids);
+                setMessage(`${result.changed} removed; ${result.protected} protected by saved posts.`);
                 setSelected([]);
             }
             setDialog(null);
@@ -80,13 +77,13 @@ export default function MediaLibraryPage() {
     }
     function actions(r) { return <Box sx={{ display:"flex", flexWrap:"wrap", gap:0.5 }}>
         <Button size="small" onClick={() => setDialog({mode:"preview",record:r})}>Preview</Button>
-        <Button size="small" onClick={() => download(r)}>Download</Button>
-        <Button size="small" disabled={disabled} onClick={() => {setName(label(r));setDialog({mode:"rename",record:r});}}>Rename</Button>
-        <Button size="small" color="error" disabled={disabled} onClick={() => setDialog({mode:"delete",ids:[r.id]})}>Delete</Button>
+        <Button size="small" onClick={() => download(r).catch(e=>setMessage(e.message))}>Download</Button>
+        <Button size="small" disabled={disabled||r.canEdit===false} onClick={() => {setName(label(r));setDialog({mode:"rename",record:r});}}>Rename</Button>
+        <Button size="small" color="error" disabled={disabled||r.canEdit===false} onClick={() => setDialog({mode:"delete",ids:[r.id]})}>Delete</Button>
     </Box>; }
     return <Box sx={{display:"grid",gap:2.5,py:3,minWidth:0}}>
         <Box sx={{display:"flex",justifyContent:"flex-end"}}><PrimaryButton disabled={disabled} startIcon={<PlusCircle size={18}/>} onClick={() => input.current?.click()}>Upload Media</PrimaryButton><input hidden ref={input} type="file" multiple accept={Object.values(MEDIA_ACCEPT).flat().join(",")} onChange={e => {const list=Array.from(e.target.files || []);e.target.value="";upload(list);}}/></Box>
-        {status === "error" && <Alert severity="error" action={<Button onClick={hydrate}>Retry</Button>}>{error}</Alert>}
+        {status === "error" && <Alert severity="error" action={<Button onClick={()=>void hydrate().catch(()=>{})}>Retry</Button>}>{error}</Alert>}
         {status === "loading" && <Alert severity="info">Loading or saving media…</Alert>}
         {message && <Alert severity="info" onClose={() => setMessage("")} sx={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{message}</Alert>}
         <MediaLibraryStats records={records} status={status}/>
@@ -99,7 +96,7 @@ export default function MediaLibraryPage() {
                 <ButtonGroup>{["grid","list"].map(v=><Button key={v} variant={view===v?"contained":"outlined"} aria-pressed={view===v} onClick={()=>setView(v)}>{v}</Button>)}</ButtonGroup>
             </Box>
             <Box onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();upload(Array.from(e.dataTransfer.files));}} sx={{border:"1px dashed #D4AF37",p:2,mb:2,textAlign:"center",borderRadius:2}}>Drop images or videos here · Images up to 10 MB, videos up to 100 MB</Box>
-            <Box sx={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:1,mb:2}}><Checkbox checked={shown.length>0 && shown.every(r=>chosen.includes(r.id))} indeterminate={shown.some(r=>chosen.includes(r.id)) && !shown.every(r=>chosen.includes(r.id))} onChange={(_,checked)=>setSelected(old=>checked?[...new Set([...old,...shown.map(r=>r.id)])]:old.filter(id=>!shown.some(r=>r.id===id)))} slotProps={{input:{"aria-label":"Select current page"}}}/><Typography>{chosen.length} selected</Typography><Button disabled={!chosen.length} onClick={()=>setSelected([])}>Clear</Button><Button color="error" disabled={disabled||!chosen.length} onClick={()=>setDialog({mode:"delete",ids:chosen})}>Delete selected</Button></Box>
+            <Box sx={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:1,mb:2}}><Checkbox checked={shown.length>0 && shown.every(r=>chosen.includes(r.id))} indeterminate={shown.some(r=>chosen.includes(r.id)) && !shown.every(r=>chosen.includes(r.id))} onChange={(_,checked)=>setSelected(old=>checked?[...new Set([...old,...shown.map(r=>r.id)])]:old.filter(id=>!shown.some(r=>r.id===id)))} slotProps={{input:{"aria-label":"Select current page"}}}/><Typography>{chosen.length} selected</Typography><Button disabled={!chosen.length} onClick={()=>setSelected([])}>Clear</Button><Button color="error" disabled={disabled||!chosen.length||chosen.some(id=>records.find(r=>r.id===id)?.canEdit===false)} onClick={()=>setDialog({mode:"delete",ids:chosen})}>Delete selected</Button></Box>
             {!shown.length ? <Typography sx={{p:4,textAlign:"center"}}>{records.length?"No matching media.":"No saved media. Upload files to get started."}</Typography> : view==="grid" ? <Box sx={{display:"grid",gap:2,gridTemplateColumns:{xs:"1fr",sm:"repeat(2,minmax(0,1fr))",lg:"repeat(3,minmax(0,1fr))",xl:"repeat(4,minmax(0,1fr))"}}}>{shown.map(r=><Paper variant="outlined" key={r.id} sx={{minWidth:0,p:1}}><Checkbox checked={chosen.includes(r.id)} onChange={()=>toggle(r.id)} slotProps={{input:{"aria-label":`Select ${label(r)}`}}}/><MediaAssetCard record={r}/>{actions(r)}</Paper>)}</Box> : <Box sx={{overflowX:"auto"}}><Table size="small"><TableHead><TableRow>{["Select","Name","Type","Size","Uploaded","Actions"].map(t=><TableCell key={t}>{t}</TableCell>)}</TableRow></TableHead><TableBody>{shown.map(r=><TableRow key={r.id}><TableCell><Checkbox checked={chosen.includes(r.id)} onChange={()=>toggle(r.id)} slotProps={{input:{"aria-label":`Select ${label(r)}`}}}/></TableCell><TableCell>{label(r)}</TableCell><TableCell>{kind(r)}</TableCell><TableCell>{formatFileSize(r.size)}</TableCell><TableCell>{date(r)}</TableCell><TableCell>{actions(r)}</TableCell></TableRow>)}</TableBody></Table></Box>}
             <Box sx={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:1,mt:2}}><Typography variant="caption">{visible.length} matching / {records.length} saved</Typography><Pagination count={pages} page={current} onChange={(_,v)=>setPage(v)} size="small"/><TextField select size="small" label="Per page" value={size} onChange={e=>filter(setSize,Number(e.target.value))}>{[12,24,48].map(n=><MenuItem key={n} value={n}>{n}</MenuItem>)}</TextField></Box>
         </Paper>

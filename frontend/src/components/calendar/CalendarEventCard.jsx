@@ -1,6 +1,7 @@
 /** Step 8.13: responsive Calendar refinements; existing data workflow retained. */
 /** Step 8.6: visual calendar event using the original saved media. */
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import useMediaObjectUrl from "../../hooks/useMediaObjectUrl";
 import { Box, Typography } from "@mui/material";
 import { Image, Video, FileText } from "lucide-react";
 import SocialPlatformIcon from "../common/SocialPlatformIcon";
@@ -10,17 +11,9 @@ import { PLATFORM_BY_ID } from "../../constants/platforms";
 
 // Each mounted preview owns its URL and releases it when replaced or removed.
 function MediaPreview({ file, count }) {
-    const [preview, setPreview] = useState(null);
     const [failedUrl, setFailedUrl] = useState(null);
-    const isImage = file instanceof Blob && file.type.startsWith("image/");
-    useEffect(() => {
-        if (!isImage) return;
-        const url = URL.createObjectURL(file);
-        let active = true;
-        queueMicrotask(() => { if (active) setPreview({ file, url }); });
-        return () => { active = false; URL.revokeObjectURL(url); };
-    }, [file, isImage]);
-    const url = preview?.file === file ? preview.url : null;
+    const isImage = Boolean(file) && file.type.startsWith("image/");
+    const {url}=useMediaObjectUrl(isImage?file:null);
     const Icon = file?.type?.startsWith("video/") ? Video : file ? Image : FileText;
     return <Box sx={{ position: "relative", height: { xs: 48, sm: 64, xl: 80 }, borderRadius: "4px", overflow: "hidden", bgcolor: "#FFFFFF", display: "grid", placeItems: "center" }}>
         {isImage && url && failedUrl !== url ? <Box component="img" src={url} alt="Saved flyer" onError={() => setFailedUrl(url)} sx={{ width: "100%", height: "100%", objectFit: "contain", opacity: 1, filter: "none", display: "block" }}/>

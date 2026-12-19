@@ -40,6 +40,7 @@ export function createAuth(db,secret) {
     }
     function credentials(user,session,refresh){return {user:publicUser(user),accessToken:tokens.issue(user.id,session.id),refresh,expiresAt:session.expiresAt};}
     return {
+        current:(claims,client)=>privileged(client,claims),
         async login(email,password){
             // Initial read + expensive hashing outside the serializable transaction.
             const found=await db.user.findUnique({where:{email},include});
@@ -197,6 +198,7 @@ export function createAuth(db,secret) {
                 await privileged(tx,auth,true);
                 const revision=await tx.postRevision.findUnique({where:{id:revisionId},include:{post:true,media:true}});
                 if(!revision||revision.post.archivedAt)throw missing();
+                if(revision.post.workspaceOwnerId)throw conflict("Use the shared workspace Approval Center for managed revisions.");
                 if(decision==="APPROVED"&&revision.media?.length)throw conflict("SQL media preview is not integrated; review the local content or wait for media integration.");
                 const newest=await tx.postRevision.findFirst({where:{postId:revision.postId},orderBy:{revisionNumber:'desc'}});
                 if(newest?.id!==revisionId)throw conflict('Only the latest revision may be reviewed.');
@@ -209,7 +211,7 @@ export function createAuth(db,secret) {
         },
         async pending(auth){
             if(!admin(auth.user)||auth.user.mustChangePassword)throw forbidden();
-            const rows=await db.postRevision.findMany({where:{post:{archivedAt:null},approvals:{none:{}}},include:{post:{include:{revisions:{select:{id:true},orderBy:{revisionNumber:'desc'},take:1}}},targets:true,media:{include:{media:true}}},orderBy:{createdAt:'desc'},take:100});
+            const rows=await db.postRevision.findMany({where:{post:{archivedAt:null,workspaceOwnerId:null},approvals:{none:{}}},include:{post:{include:{revisions:{select:{id:true},orderBy:{revisionNumber:'desc'},take:1}}},targets:true,media:{include:{media:true}}},orderBy:{createdAt:'desc'},take:100});
             // BigInt byte sizes are intentionally not returned; content storage is a later module.
             return rows.filter(r=>r.post.revisions[0]?.id===r.id).map(r=>({id:r.id,title:r.title,caption:r.caption,revisionNumber:r.revisionNumber,targets:r.targets.map(t=>({platformId:t.platformId,caption:t.caption,scheduledAt:t.scheduledAt})),media:r.media.map(m=>({name:m.media.originalName,sha256:m.media.sha256}))}));
         },
