@@ -1,5 +1,5 @@
 /** All eight existing frontend routes; no standalone AI studio or placeholder routes. */
-import { useEffect } from "react";
+import { useEffect,lazy,Suspense } from "react";
 import { Box,CircularProgress } from "@mui/material";
 import { initializeSession,useSession,isAdmin,checkSession } from "../auth/session";
 import ImportBrowserPage from "../pages/auth/ImportBrowserPage";
@@ -9,14 +9,14 @@ import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import MainLayout from "../layouts/MainLayout";
 import DashboardPage from "../pages/dashboard/DashboardPage";
 import CreateContentPage from "../pages/create-content/CreateContentPage";
-import CalendarPage from "../pages/calendar/CalendarPage";
+const CalendarPage=lazy(()=>import("../pages/calendar/CalendarPage"));
 import MediaLibraryPage from "../pages/media-library/MediaLibraryPage";
 import ManagePostsPage from "../pages/manage-posts/ManagePostsPage";
 import SettingsPage from "../pages/settings/SettingsPage";
 import CampaignsPage from "../pages/planning/CampaignsPage";
 import PublishingQueuePage from "../pages/planning/PublishingQueuePage";
-import AutomationPage from "../pages/automation/AutomationPage";
-import AnalyticsPage from "../pages/analytics/AnalyticsPage";
+const AutomationPage=lazy(()=>import("../pages/automation/AutomationPage"));
+const AnalyticsPage=lazy(()=>import("../pages/analytics/AnalyticsPage"));
 
 // A fresh navigation intent (including query-only changes) initializes the target page.
 function RoutedPage({ Page, ...props }) {
@@ -36,7 +36,7 @@ export default function AppRoutes() {
     if(session.user.mustChangePassword)return <LoginPage changeRequired/>;
     const admin=isAdmin(session.user);
     const adminPage=page=>admin?page:<Navigate to="/dashboard" replace/>;
-    return <Routes>
+    return <Suspense fallback={<Box sx={{minHeight:"40vh",display:"grid",placeItems:"center"}}><CircularProgress aria-label="Loading page"/></Box>}><Routes>
         <Route element={<MainLayout/>}>
             <Route index element={<Navigate to="/dashboard" replace/>}/>
             <Route path="/dashboard" element={<DashboardPage/>}/>
@@ -57,5 +57,5 @@ export default function AppRoutes() {
             <Route path="/sessions" element={<SessionsPage/>}/>
             <Route path="*" element={<Navigate to="/dashboard" replace/>}/>
         </Route>
-    </Routes>;
+    </Routes></Suspense>;
 }

@@ -58,3 +58,7 @@ See [social analytics and reporting](docs/step23-analytics.md). Run npm run anal
 
 ## Step 24
 See [local workflow automation](docs/step24-automation.md). n8n is optional; the application defaults to disabled notification delivery.
+
+## Steps 25–27
+See [local release, AI, reliability and integration](docs/steps25-27-final.md).
+Run `npm run verify`; the Windows installer also runs `npm run ai:live` with the existing administrator via standard input. No credentials are committed. No public deployment is authorized.

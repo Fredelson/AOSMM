@@ -36,3 +36,6 @@ Analytics → Social media insights now reads SQL-backed, source-separated measu
 
 ## Step 24
 Administrator-only Workflow Automation manages local n8n notification delivery, encrypted shared key, trigger switches, delivery history and explicit reviewed retry.
+
+## Steps 25–27
+Settings → AI Assistant manages the optional local Ollama server control. Create Content → AI Assistant supports actual local AI drafts and explicit offline English templates. The administrator must enable a locally installed model; manual editing and mandatory publishing approval remain unchanged. Calendar, analytics and automation pages load lazily.

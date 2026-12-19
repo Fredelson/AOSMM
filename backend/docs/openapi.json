@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Alpha Omega Social Media Marketing Manager API",
-    "version": "0.24.0",
-    "description": "Local approval-gated publishing, historical analytics, and optional notification-only workflow automation."
+    "version": "0.27.0",
+    "description": "Local approval-gated publishing, historical analytics, and optional notification-only workflow automation. Optional loopback-only AI draft generation."
   },
   "servers": [
     {
@@ -3214,6 +3214,186 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/status": {
+      "get": {
+        "summary": "Read local AI control",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden or CSRF"
+          },
+          "409": {
+            "description": "Disabled or changed control"
+          },
+          "422": {
+            "description": "Output exceeds limit"
+          },
+          "429": {
+            "description": "Busy or rate limited"
+          },
+          "503": {
+            "description": "Local service unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/models": {
+      "get": {
+        "summary": "List installed local models (administrator)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden or CSRF"
+          },
+          "409": {
+            "description": "Disabled or changed control"
+          },
+          "422": {
+            "description": "Output exceeds limit"
+          },
+          "429": {
+            "description": "Busy or rate limited"
+          },
+          "503": {
+            "description": "Local service unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/control": {
+      "post": {
+        "summary": "Update AI control (administrator)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden or CSRF"
+          },
+          "409": {
+            "description": "Disabled or changed control"
+          },
+          "422": {
+            "description": "Output exceeds limit"
+          },
+          "429": {
+            "description": "Busy or rate limited"
+          },
+          "503": {
+            "description": "Local service unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/generate": {
+      "post": {
+        "summary": "Generate editable AI draft, no publishing",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden or CSRF"
+          },
+          "409": {
+            "description": "Disabled or changed control"
+          },
+          "422": {
+            "description": "Output exceeds limit"
+          },
+          "429": {
+            "description": "Busy or rate limited"
+          },
+          "503": {
+            "description": "Local service unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/operational-status": {
+      "get": {
+        "summary": "Local core checks (administrator, not public readiness)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden or CSRF"
+          },
+          "409": {
+            "description": "Disabled or changed control"
+          },
+          "422": {
+            "description": "Output exceeds limit"
+          },
+          "429": {
+            "description": "Busy or rate limited"
+          },
+          "503": {
+            "description": "Local service unavailable"
           }
         }
       }

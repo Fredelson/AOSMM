@@ -5,6 +5,7 @@ import { createDatabase } from "./database/client.js";
 import { createAuth } from "./modules/auth/service.js";
 import { createWorkspace } from "./modules/workspace/service.js";
 import { createStorage } from "./modules/workspace/storage.js";
+import { createAi } from "./modules/ai/service.js";
 import { createAutomation } from "./modules/automation/service.js";
 import { createAnalytics } from "./modules/analytics/service.js";
 import { createExecution } from "./modules/execution/service.js";
@@ -26,7 +27,8 @@ try {
     const execution=auth?createExecution(database.prisma,auth,storage,process.env.AOSMM_AUTH_KEY):null;
     const analytics=auth?createAnalytics(database.prisma,auth,process.env.AOSMM_AUTH_KEY):null;
     const automation=auth?createAutomation(database.prisma,auth,process.env.AOSMM_AUTH_KEY):null;
-    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace,queue,social,execution,analytics,automation});
+    const ai=auth?createAi(database.prisma,auth):null;
+    const runtime = await startServer({config,logger,databaseStatus:()=>database.status(),auth,workspace,queue,social,execution,analytics,automation,ai});
     if(queue)worker=startQueueWorker(queue,logger);
     if(execution)executionWorker=startQueueWorker(execution,logger);
     if(analytics)analyticsWorker=startQueueWorker(analytics,logger,60_000);

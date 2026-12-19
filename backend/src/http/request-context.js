@@ -7,6 +7,7 @@ export function requestContext(logger) {
         req.requestId = randomUUID();
         res.setHeader("X-Request-Id",req.requestId);
         res.setHeader("Cache-Control","no-store");
+        res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
         res.once("finish",()=>logger.info("http_request",{
             requestId:req.requestId,
             method:req.method,

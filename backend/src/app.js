@@ -15,9 +15,10 @@ import { queueRoutes } from "./modules/queue/routes.js";
 import { automationRoutes } from "./modules/automation/routes.js";
 import { analyticsRoutes } from "./modules/analytics/routes.js";
 import { executionRoutes } from "./modules/execution/routes.js";
+import { aiRoutes } from "./modules/ai/routes.js";
 import { systemRoutes } from "./modules/system/routes.js";
 
-export function createApp({config=readConfig(),logger=createLogger(config.logLevel),databaseStatus=async()=> "not_configured",auth=null,workspace=null,queue=null,social=null,execution=null,analytics=null,automation=null}={}) {
+export function createApp({config=readConfig(),logger=createLogger(config.logLevel),databaseStatus=async()=> "not_configured",auth=null,workspace=null,queue=null,social=null,execution=null,analytics=null,automation=null,ai=null}={}) {
     const app = express();
     app.disable("x-powered-by");
     app.set("trust proxy",false);
@@ -49,7 +50,7 @@ export function createApp({config=readConfig(),logger=createLogger(config.logLev
         res.setHeader("Allow","GET, HEAD, OPTIONS");
         return failure(req,res,405,"METHOD_NOT_ALLOWED","This endpoint is read-only.");
     });
-    app.use(SERVICE.apiPrefix,systemRoutes(databaseStatus,Boolean(auth),Boolean(workspace),Boolean(queue),Boolean(social),Boolean(execution),Boolean(analytics),Boolean(automation)));
+    app.use(SERVICE.apiPrefix,systemRoutes(databaseStatus,Boolean(auth),Boolean(workspace),Boolean(queue),Boolean(social),Boolean(execution),Boolean(analytics),Boolean(automation),Boolean(ai)));
     if(auth)app.use(SERVICE.apiPrefix,authRoutes(auth,config));
     if(auth&&workspace)app.use(SERVICE.apiPrefix+"/workspace",workspaceRoutes(workspace,auth,config));
 
@@ -59,6 +60,7 @@ export function createApp({config=readConfig(),logger=createLogger(config.logLev
     if(auth&&execution)app.use(SERVICE.apiPrefix+"/execution",executionRoutes(execution,auth,config));
     if(auth&&analytics)app.use(SERVICE.apiPrefix+"/analytics",analyticsRoutes(analytics,auth,config));
     if(auth&&automation)app.use(SERVICE.apiPrefix+"/automation",automationRoutes(automation,auth,config));
+    if(auth&&ai)app.use(SERVICE.apiPrefix+"/ai",aiRoutes(ai,auth,config,databaseStatus));
     // No placeholder mutation endpoints, credential endpoints, or fake successes.
     app.use((req,res)=>failure(req,res,404,"NOT_FOUND","API endpoint not found."));
     app.use(errorHandler(logger));

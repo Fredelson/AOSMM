@@ -41,6 +41,7 @@ model User {
   analyticsAccounts AnalyticsAccountSnapshot[]
   analyticsControls AnalyticsControl[]
   automationControls AutomationControl[]
+  aiControls AiControl[]
 }
 
 model UserRole {
@@ -329,6 +330,7 @@ model AuditEvent {
   automationJob AutomationJob?
   @@index([entityType,entityId,createdAt])
   @@index([action,createdAt])
+  @@index([createdAt])
 }
 
 // A spent token is retained until the session expires to detect replay.
@@ -439,4 +441,15 @@ model AutomationJob {
   updatedAt DateTime @updatedAt
   event AuditEvent @relation(fields:[eventId],references:[id],onDelete:NoAction,onUpdate:NoAction)
   @@index([state,configurationVersion,createdAt])
+  @@index([createdAt,eventId])
+}
+
+model AiControl {
+  id String @id @db.NVarChar(16)
+  enabled Boolean @default(false)
+  model String? @db.NVarChar(120)
+  version Int @default(1)
+  actorId String? @db.NVarChar(36)
+  updatedAt DateTime @updatedAt
+  actor User? @relation(fields:[actorId],references:[id],onDelete:NoAction,onUpdate:NoAction)
 }

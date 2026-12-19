@@ -120,6 +120,7 @@ try{
             if(url.pathname.endsWith("/auth/me"))return respond(200,user);
             if(url.pathname.endsWith("/admin/local-decisions"))return user.roles.includes("ADMINISTRATOR")?respond(200,JSON.parse(options.body).items.map(x=>({id:"browser-test-"+x.id,fingerprint:x.fingerprint}))):respond(403,null,{code:"FORBIDDEN",message:"Administrator required"});
             if(url.pathname.endsWith("/auth/logout")){sessionStorage.setItem("test-signedout","1");return respond(200,{signedOut:true});}
+            if(url.pathname.includes("/ai/"))return (await import("/tests/ai-mock.js")).aiMock(url,options,user,respond);
             if(url.pathname.includes("/automation/"))return (await import("/tests/automation-mock.js")).automationMock(url,options,user,respond);
             if(url.pathname.includes("/analytics/"))return (await import("/tests/analytics-mock.js")).analyticsMock(url,options,user,respond);
             if(url.pathname.includes("/social"))return (await import("/tests/social-mock.js")).socialMock(url,options,user,respond);
@@ -246,6 +247,18 @@ try{
         await click("Queue test notification");await has("Test notification queued.");await has("Test notification");await has("ACKNOWLEDGED");
         await visit("/automation");await has("Automation enabled");await has("Test notification");
     });
+    await check("Local AI configuration and explicit draft application",async()=>{
+        await visit("/settings?tab=ai");await has("Server AI: Disabled");await click("Refresh local models");await has("Local model list refreshed.");
+        await until(()=>evaluate(`(()=>{const el=document.querySelector('[role="combobox"][aria-labelledby]');const list=[...document.querySelectorAll('[role="combobox"]')];const model=list.find(e=>e.getAttribute('aria-labelledby')&&document.getElementById(e.getAttribute('aria-labelledby').split(' ')[0])?.textContent.includes("Installed local model"));if(!model&&!el)return false;(model||el).dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));return true;})()`),"model selector");
+        await until(()=>evaluate(`(()=>{const el=[...document.querySelectorAll('[role="option"]')].find(e=>e.textContent==="diagnostic:latest");if(!el)return false;el.click();return true;})()`),"select diagnostic model");
+        await until(()=>evaluate(`(()=>{const el=[...document.querySelectorAll('input[type="checkbox"]')].find(e=>e.closest('label')?.textContent.includes("Enable local AI"));if(!el)return false;el.click();return true;})()`),"enable local AI");
+        await click("Save server AI settings");await has("Server AI: Enabled");
+        await visit("/create-content");await click("AI Assistant");await has("AI Caption Assistant");
+        await until(()=>evaluate(`(()=>{const el=document.querySelector('[role="dialog"] textarea');if(!el)return false;Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,"Verified travel facts");el.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`),"AI instructions");
+        await click("Generate Caption");
+        await until(()=>evaluate(`[...document.querySelectorAll('textarea')].some(e=>e.value==="Local AI integration draft")`),"generated draft");
+        await click("Apply Caption");await until(()=>evaluate(`[...document.querySelectorAll('textarea')].some(e=>e.value==="Local AI integration draft")`),"applied editable draft");
+    });
     await check("Campaign create wizard has five selectable social channels and templates",async()=>{
         await visit("/create-content");await has("Caption & hashtag library");await click("Caption & hashtag library");await has("Travel tags");await click("Close");
         await until(()=>evaluate(`(()=>{const input=document.querySelector('input[name="title"]');if(!input)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Five platform wizard');input.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`),"title field");
@@ -289,4 +302,4 @@ finally{
     try{rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}catch(e){console.warn("Temporary test profile cleanup:",e.message);}
 }
 if(failures.length){console.error("\nFAILED TESTS\n"+failures.join("\n"));for(const item of children)console.error(item.output.slice(-4000));process.exitCode=1;}
-else console.log("\nAll Step 24 browser and workflow checks passed (disposable test profile).");
+else console.log("\nAll Step 27 browser and workflow checks passed (disposable test profile).");
