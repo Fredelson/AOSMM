@@ -21,14 +21,14 @@ function SidebarArtwork() {
                 bottom: 0,
                 left: 0,
                 right: 0,
-                height: "42%",
+                height: "100%",
                 pointerEvents: "none",
                 overflow: "hidden",
             }}
         >
             <svg
-                viewBox="0 0 252 420"
-                preserveAspectRatio="xMidYMax slice"
+                viewBox="0 215 252 205"
+                preserveAspectRatio="xMidYMid slice"
                 width="100%"
                 height="100%"
                 style={{ display: "block" }}

@@ -37,10 +37,10 @@ function SidebarItem({
                 onClick={onNavigate}
                 aria-label={item.title}
                 sx={{
-                    minHeight: 58,
+                    minHeight: 44,
                     mb: 0.25,
-                    px: collapsed ? 1 : 2.5,
-                    borderRadius: "15px",
+                    px: collapsed ? 1 : 1.5,
+                    borderRadius: "10px",
 
                     justifyContent: collapsed
                         ? "center"
@@ -63,7 +63,7 @@ function SidebarItem({
                             ${colors.brand.goldLight} 0%,
                             ${colors.brand.goldDark} 100%
                         )`,
-                        color: "#FFFFFF",
+                        color: colors.brand.navy,
                         boxShadow:
                             "0 4px 12px rgba(0,0,0,0.15)",
                     },
@@ -81,12 +81,12 @@ function SidebarItem({
                 {/* Navigation icon */}
                 <ListItemIcon
                     sx={{
-                        minWidth: collapsed ? 0 : 48,
+                        minWidth: collapsed ? 0 : 36,
                         color: "inherit",
                     }}
                 >
                     <Icon
-                        size={23}
+                        size={20}
                         strokeWidth={1.8}
                     />
                 </ListItemIcon>
@@ -98,7 +98,7 @@ function SidebarItem({
                         slotProps={{
                             primary: {
                                 sx: {
-                                    fontSize: "0.95rem",
+                                    fontSize: "0.9rem",
                                     fontWeight: 500,
                                     whiteSpace: "nowrap",
                                 },

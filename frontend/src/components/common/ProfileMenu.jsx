@@ -162,7 +162,7 @@ function ProfileMenu() {
                         <UserRound size={18} />
                     </ListItemIcon>
 
-                    My Profile
+                    My Sessions
                 </MenuItem>
 
                 {/* Application settings shortcut */}

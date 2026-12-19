@@ -1,8 +1,8 @@
 /**
  * AOSMM Navigation Configuration
  *
- * Defines the eight official sidebar navigation items.
- * This configuration is shared by the sidebar and router.
+ * Defines page titles, search destinations and sidebar placement.
+ * Hidden legacy page metadata preserves bookmarks and page headings.
  */
 
 import {
@@ -50,11 +50,11 @@ export const navigationItems = [
     {title:"Publishing Queue",path:"/publishing-queue",icon:ListChecks},
     { title: "Approval Center", path: "/approval-center", icon: ClipboardCheck },
     { title: "Analytics & Reporting", path: "/analytics", icon: ChartNoAxesCombined },
-    {title:"Workflow Automation",path:"/automation",icon:Workflow},
-    {title:"Import Browser Data",path:"/import-browser",icon:Database},
-    {title:"User Management",path:"/users",icon:Users},
-    {title:"Audit Activity",path:"/audit",icon:ShieldCheck},
-    {title:"My Sessions",path:"/sessions",icon:KeyRound},
+    {title:"Workflow Automation",path:"/automation",icon:Workflow,sidebar:false,searchPath:"/settings?tab=automation"},
+    {title:"Import Browser Data",path:"/import-browser",icon:Database,sidebar:false,searchable:false},
+    {title:"User Management",path:"/users",icon:Users,sidebar:false,searchPath:"/settings?tab=users"},
+    {title:"Audit Activity",path:"/audit",icon:ShieldCheck,sidebar:false,searchPath:"/settings?tab=security"},
+    {title:"My Sessions",path:"/sessions",icon:KeyRound,sidebar:false},
     {
         title: "Settings",
         path: "/settings",

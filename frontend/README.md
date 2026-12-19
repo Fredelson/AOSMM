@@ -39,3 +39,6 @@ Administrator-only Workflow Automation manages local n8n notification delivery, 
 
 ## Steps 25–27
 Settings → AI Assistant manages the optional local Ollama server control. Create Content → AI Assistant supports actual local AI drafts and explicit offline English templates. The administrator must enable a locally installed model; manual editing and mandatory publishing approval remain unchanged. Calendar, analytics and automation pages load lazily.
+
+## Navigation organization
+The main menu contains ten marketing and settings entries. Automation, User Management and Security & Audit are integrated into the administrator-only Settings tabs. My Sessions is available in the profile menu for all signed-in users. The historical browser migration screen is removed from visible navigation and search; the guarded legacy URL remains available if recovery of old local records is ever needed. No changes to SQL, stored content, or audit retention are made.

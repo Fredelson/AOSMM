@@ -50,10 +50,10 @@ function BrandLogo({ collapsed = false }) {
     // Display full branding in expanded mode
     return (
         <Stack
-            spacing={1}
+            spacing={0.75}
             sx={{ alignItems: "center", 
-                pt: 2.5,
-                pb: 3.5,
+                pt: 2,
+                pb: 2,
                 px: 1,
                 textAlign: "center",
             }}
@@ -62,7 +62,7 @@ function BrandLogo({ collapsed = false }) {
             <Typography
                 sx={{
                     color: "#FFFFFF",
-                    fontSize: "1.7rem",
+                    fontSize: "1.6rem",
                     fontWeight: 600,
                     letterSpacing: "-1px",
                     whiteSpace: "nowrap",

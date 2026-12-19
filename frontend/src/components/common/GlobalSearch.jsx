@@ -31,7 +31,7 @@ function GlobalSearch() {
     const posts = usePostStore(s => s.posts);
     const records = useMediaLibraryStore(s => s.records);
     const options = [
-        ...navigationItems.filter(item=>isAdmin(user)||!adminPaths.has(item.path)).map(item => ({...item,group:"Pages"})),
+        ...navigationItems.filter(item=>item.searchable!==false&&(isAdmin(user)||!adminPaths.has(item.path))).map(item => ({...item,path:item.searchPath||item.path,group:"Pages"})),
         ...posts.map(p=>({title:p.values?.title || "Untitled draft",path:"/manage-posts?postId="+encodeURIComponent(p.id),icon:FileText,group:"Saved posts"})),
         ...records.map(r=>({title:r.displayName || r.name,path:"/media-library?mediaId="+encodeURIComponent(r.id),icon:ImageIcon,group:"Saved media"})),
     ];

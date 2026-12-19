@@ -128,7 +128,8 @@ try{
             if(url.pathname.includes("/queue"))return (await import("/tests/queue-mock.js")).queueMock(url,options,user,respond);
             if(url.pathname.includes("/workspace/"))return (await import("/tests/workspace-mock.js")).workspaceMock(url,options,user,respond);
             if(url.pathname.endsWith("/admin/users"))return respond(200,[user]);
-            if(url.pathname.endsWith("/admin/activity")||url.pathname.endsWith("/auth/sessions"))return respond(200,[]);
+            if(url.pathname.endsWith("/admin/activity"))return user.roles.includes("ADMINISTRATOR")?respond(200,[{id:"test-audit",createdAt:"2026-12-19T08:00:00Z",action:"LOGIN_SUCCESS",actor:{email:"staff@example.test"},entityType:"RefreshSession",entityId:"test-session"}]):respond(403,null,{code:"FORBIDDEN",message:"Administrator required"});
+            if(url.pathname.endsWith("/auth/sessions"))return respond(200,[{id:"test-session",current:true,createdAt:"2026-12-19T08:00:00Z",lastUsedAt:"2026-12-19T08:00:00Z",expiresAt:"2026-12-20T08:00:00Z"}]);
             return respond(404,null,{code:"NOT_FOUND",message:"Not found"});
         };
     })()`});
@@ -237,7 +238,7 @@ try{
         assert(!await evaluate("document.body.innerText.includes('Followers: 42')"),"Manual values leaked into API source");
     });
     await check("Local workflow opt-in, ephemeral key, test acknowledgement and history",async()=>{
-        await visit("/automation");await has("Automation disabled");await has("No key configured");await click("Generate key");
+        await visit("/settings?tab=automation");await has("Automation disabled");await has("No key configured");await click("Generate key");
         const generated=await evaluate(`(()=>{const l=[...document.querySelectorAll('label')].find(x=>x.textContent.includes('New shared key'));return document.getElementById(l.htmlFor).value;})()`);
         assert(/^[a-f0-9]{64}$/.test(generated),"Invalid generated key");
         await until(()=>evaluate(`(()=>{const label=[...document.querySelectorAll('label')].find(x=>x.textContent.includes('Enable automatic notifications'));const input=label?.querySelector('input');if(!input)return false;input.click();return true;})()`),"enable notification switch");
@@ -245,7 +246,7 @@ try{
         assert(!await evaluate("JSON.stringify(localStorage).includes("+JSON.stringify(generated)+")||JSON.stringify(sessionStorage).includes("+JSON.stringify(generated)+")"),"Webhook secret persisted in browser");
         assert(!await evaluate(`[...document.querySelectorAll('input')].some(x=>x.value===${JSON.stringify(generated)})`),"Key retained in form");
         await click("Queue test notification");await has("Test notification queued.");await has("Test notification");await has("ACKNOWLEDGED");
-        await visit("/automation");await has("Automation enabled");await has("Test notification");
+        await visit("/settings?tab=automation");await has("Automation enabled");await has("Test notification");
     });
     await check("Local AI configuration and explicit draft application",async()=>{
         await visit("/settings?tab=ai");await has("Server AI: Disabled");await click("Refresh local models");await has("Local model list refreshed.");
@@ -273,6 +274,46 @@ try{
         await click("Repeat");await has("Create recurring drafts");await has("No approval is copied");
         await click("Cancel");
     });
+    await check("Ten-item administrator sidebar, compact 100% layout and scroll",async()=>{
+        await command("Emulation.setDeviceMetricsOverride",{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+        await visit("/dashboard");await has("AOSMM Dashboard");
+        const labels=await evaluate(`[...document.querySelectorAll('nav[aria-label="Main navigation"] a')].map(a=>a.getAttribute("aria-label"))`);
+        assert(JSON.stringify(labels)===JSON.stringify(["Dashboard","Create Content","Calendar","Media Library","Manage Posts","Campaigns","Publishing Queue","Approval Center","Analytics & Reporting","Settings"]),"Unexpected navigation: "+JSON.stringify(labels));
+        assert(await evaluate(`(()=>{const n=document.querySelector('nav[aria-label="Main navigation"]');const a=document.querySelector('[data-sidebar-artwork]');return n.getBoundingClientRect().bottom<=a.getBoundingClientRect().top+1;})()`),"Artwork intersects navigation");
+        await command("Emulation.setDeviceMetricsOverride",{width:1280,height:440,deviceScaleFactor:1,mobile:false});
+        await until(()=>evaluate(`(()=>{const n=document.querySelector('nav[aria-label="Main navigation"]');return n.scrollHeight>n.clientHeight&&getComputedStyle(n).overflowY==="auto";})()`),"independent short-screen scrolling");
+        assert(await evaluate(`(()=>{const n=document.querySelector('nav[aria-label="Main navigation"]');n.scrollTop=n.scrollHeight;const a=n.querySelector('[aria-label="Settings"]');return a.getBoundingClientRect().bottom<=n.getBoundingClientRect().bottom+2;})()`),"Settings unreachable when scrolling");
+        await command("Emulation.clearDeviceMetricsOverride");
+    });
+    await check("Administrative tools are embedded under Settings and sessions in profile",async()=>{
+        await visit("/settings");await has("Company branding");
+        const labels=await evaluate(`[...document.querySelectorAll('[role="tab"]')].map(e=>e.textContent.trim())`);
+        assert(JSON.stringify(labels)===JSON.stringify(["Branding","Social Accounts","AI Assistant","Automation","User Management","Security & Audit","General"]),"Settings tab order differs");
+        await click("User Management");await has("Create staff account");
+        await click("Security & Audit");await has("LOGIN_SUCCESS");await has("staff@example.test");
+        await click("Automation");await has("Automation enabled");
+        await until(()=>evaluate(`(()=>{const b=document.querySelector('[aria-label="Open profile menu"]');if(!b)return false;b.click();return true;})()`),"profile menu");
+        await until(()=>evaluate(`(()=>{const e=[...document.querySelectorAll('[role="menuitem"]')].find(e=>e.textContent.trim()==="My Sessions");if(!e)return false;e.click();return true;})()`),"My Sessions profile link");
+        await has("Current session");await has("Change password");
+        assert(await evaluate("location.pathname==='/sessions'"),"Profile did not navigate to sessions");
+    });
+    await check("Removed migration entry is not discoverable through visible navigation search",async()=>{
+        await visit("/dashboard");await has("Shared database records");
+        // Open the *unfiltered* search with a real browser pointer interaction.
+        // Positive controls prove that results are rendered before checking absence;
+        // this avoids racing Chrome's focus/input state and empty-state copy.
+        const labels=await until(async()=>{
+            const state=await evaluate(`(()=>{const input=document.querySelector('input[aria-label="Search pages, posts and media"]');if(!input)return null;const options=[...document.querySelectorAll('[role="listbox"] [role="option"]')].map(e=>e.textContent.trim());if(options.includes("Dashboard")&&options.includes("Workflow Automation")&&options.includes("Audit Activity"))return {options,expanded:input.getAttribute("aria-expanded"),value:input.value};input.scrollIntoView({block:"nearest"});const r=input.getBoundingClientRect();return {expanded:input.getAttribute("aria-expanded"),value:input.value,x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+            if(!state)return false;
+            if(state.options&&state.expanded==="true"&&state.value==="")return state.options;
+            if(state.expanded!=="true"){
+                await command("Input.dispatchMouseEvent",{type:"mousePressed",x:state.x,y:state.y,button:"left",clickCount:1});
+                await command("Input.dispatchMouseEvent",{type:"mouseReleased",x:state.x,y:state.y,button:"left",clickCount:1});
+            }
+            return false;
+        },"visible unfiltered navigation search with administrator controls");
+        assert(!labels.includes("Import Browser Data"),"Migration entry is still searchable");
+    });
     await check("Desktop and mobile app mount without page-level horizontal overflow",async()=>{
         await command("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
         for(const path of ["/dashboard","/create-content","/calendar","/media-library","/manage-posts","/approval-center","/analytics","/automation","/settings","/campaigns","/publishing-queue"]){
@@ -289,6 +330,8 @@ try{
         await evaluate("sessionStorage.removeItem('test-signedout');sessionStorage.setItem('test-role','STAFF');true");
         await command("Page.navigate",{url:origin+"/settings"});await has("AOSMM Dashboard");assert(!await evaluate("document.body.innerText.includes('User Management')||document.body.innerText.includes('Workflow Automation')"),"Staff admin menu visible");
         await command("Page.navigate",{url:origin+"/automation"});await has("AOSMM Dashboard");await until(()=>evaluate("location.pathname === '/dashboard'"),"staff automation redirect");
+        await command("Page.navigate",{url:origin+"/audit"});await has("AOSMM Dashboard");await until(()=>evaluate("location.pathname === '/dashboard'"),"staff audit redirect");
+        await visit("/sessions");await has("Current session");
         await evaluate("sessionStorage.removeItem('test-role');true");
         await visit("/users");await has("Create staff account");await has("Integration Administrator");
     });
@@ -302,4 +345,4 @@ finally{
     try{rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}catch(e){console.warn("Temporary test profile cleanup:",e.message);}
 }
 if(failures.length){console.error("\nFAILED TESTS\n"+failures.join("\n"));for(const item of children)console.error(item.output.slice(-4000));process.exitCode=1;}
-else console.log("\nAll Step 27 browser and workflow checks passed (disposable test profile).");
+else console.log("\nAll navigation and Step 27 browser and workflow checks passed (disposable test profile).");
