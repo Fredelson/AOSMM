@@ -7,7 +7,8 @@ import { CONTENT_TYPE_OPTIONS } from "../../constants/contentTypes";
 import { activeFilterCount, DEFAULT_FILTERS } from "../../utils/calendarFilters";
 
 const platforms = PLATFORMS.map(p=>({id:p.id,label:p.name}));
-const statuses = [{ id: "draft", label: "Draft" }, { id: "pendingApproval", label: "Pending approval" }, { id: "approved", label: "Approved" }, { id: "rejected", label: "Rejected" }, { id: "scheduled", label: "Scheduled" }, { id: "published", label: "Published" }, { id: "failed", label: "Failed" }];
+import { labels } from "../../utils/postWorkflow";
+const statuses = Object.entries(labels).map(([id,label])=>({id,label}));
 
 export default function CalendarFilterControls({ filters, onChange }) {
     const [popup, setPopup] = useState(null);

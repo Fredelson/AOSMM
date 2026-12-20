@@ -148,6 +148,19 @@ try {
         assert(recordNotices(posts,{approvalAlerts:false,reminders:false,failureAlerts:false}).length===0,"Notification preferences ignored");
         assert(posts.find(p=>p.id===fixture.scheduledId).values.media[0] instanceof File,"Saved file lost");
     });
+    await check("Provider-confirmed receipt overrides only the visible workflow status",async()=>{
+        const original=(await readPosts()).find(p=>p.id===fixture.scheduledId);
+        const published={...original,displayStatus:"published"};
+        assert(published.status==="scheduled","Workflow changed");
+        assert(dashboardMetrics([published]).find(m=>m.id==="published").value===1,"Receipt not counted");
+        assert(dashboardMetrics([published]).find(m=>m.id==="scheduled").value===0,"Receipt double counted");
+        assert(plannerRecords([published])[0].status==="published","Planner ignored receipt");
+        assert(calendarEvents([published])[0].extendedProps.status==="published","Calendar ignored receipt");
+        assert(filterCalendarPosts([published],{...DEFAULT_FILTERS,status:"published"}).length===1,"Published filter ignored receipt");
+        assert(summarize([published],"","","all").statuses.find(x=>x.name==="Published").value===1,"Analytics ignored receipt");
+        assert(recordNotices([published],{reminders:true}).length===0,"Published post still has schedule reminder");
+        assert(dashboardMetrics([{...published,displayStatus:"partiallyPublished"}]).find(m=>m.id==="published").value===0,"Partial post counted as fully published");
+    });
     await check("After-approval content remains local and is not published",async()=>{
         const p=await store().save({...base,title:"After approval only",scheduleMode:"afterApproval",scheduleDate:"",scheduleTime:""},"pendingApproval");
         await store().mutate([p],"approve");

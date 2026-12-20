@@ -4,7 +4,7 @@ import {z} from 'zod';
 import {success,failure} from '../../http/responses.js';
 import {AuthError,admin} from '../auth/service.js';
 import {parse,uuid,forbidden} from '../workspace/validation.js';
-const page=z.object({limit:z.coerce.number().int().min(1).max(100).default(50),cursor:uuid.optional()}).strict();
+const page=z.object({limit:z.coerce.number().int().min(1).max(100).default(50),cursor:uuid.optional(),scope:z.enum(['active','all']).default('all')}).strict();
 export function queueRoutes(queue,auth,config,execution=null){
     const router=Router({caseSensitive:true,strict:true});
     router.use(async(req,res,next)=>{
@@ -15,7 +15,7 @@ export function queueRoutes(queue,auth,config,execution=null){
         if(!admin(req.auth.user))throw forbidden();
         next();
     });
-    router.get('/',async(req,res)=>{const q=parse(page,req.query);return success(req,res,await queue.list(req.auth,q.limit,q.cursor));});
+    router.get('/',async(req,res)=>{const q=parse(page,req.query);return success(req,res,await queue.list(req.auth,q.limit,q.cursor,q.scope));});
     router.post('/manual/:targetId',async(req,res)=>{parse(z.object({}).strict(),req.body);if(execution)return failure(req,res,409,'USE_EXECUTION','Use Publication details to reserve a tracked manual handoff.');return success(req,res,await queue.prepareManual(req.auth,parse(uuid,req.params.targetId)));});
     router.post('/control',async(req,res)=>{
         const input=parse(z.object({paused:z.boolean(),version:z.number().int().positive()}).strict(),req.body);

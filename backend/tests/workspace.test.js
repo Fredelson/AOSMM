@@ -8,7 +8,10 @@ import {mkdtemp,rm,readFile,mkdir,symlink,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,win32} from 'node:path';
 import {createStorage,prepareStorageDirectory,uploadMetadata,MAX_IMAGE} from '../src/modules/workspace/storage.js';
-import {createWorkspace} from '../src/modules/workspace/service.js';
+import {createWorkspace,publicationDisplayStatus} from '../src/modules/workspace/service.js';
+import {createExecution} from '../src/modules/execution/service.js';
+import {createQueue} from '../src/modules/queue/service.js';
+import {createVault} from '../src/modules/social/vault.js';
 import {fields,parse,validateContent,scheduleInstant} from '../src/modules/workspace/validation.js';
 import {AuthError} from '../src/modules/auth/service.js';
 import {startServer} from '../src/http/server.js';
@@ -19,21 +22,57 @@ const auth={async authenticate(t){const user=actors.find(u=>token(u)===t);if(!us
 const base={contentType:'post',title:'Workspace test',caption:'Caption',campaign:'',expiresOn:'',platformCaptions:{},mediaIds:[],platforms:['facebook'],scheduleMode:'afterApproval',scheduleDate:'',scheduleTime:'',timezone:'Asia/Dubai'};
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=','base64');
 function fakeDb(){
-    let state={posts:[],media:[],revisions:[],targets:[],links:[],decisions:[],audit:[]};
+    let state={posts:[],media:[],revisions:[],targets:[],links:[],decisions:[],audit:[],plans:[],dispatches:[],connections:[],control:{id:'global',paused:false,version:1,scanCursor:null}};
     function create(table,data){const r={createdAt:new Date(),updatedAt:new Date(),archivedAt:null,...data};state[table].push(r);return r;}
     function find(table,where){return state[table].find(r=>Object.entries(where).every(([k,v])=>r[k]===v));}
     function update(table,where,data){const row=find(table,where);if(!row)return null;for(const [k,v] of Object.entries(data))row[k]=v?.increment!==undefined?row[k]+v.increment:v;row.updatedAt=new Date();return row;}
-    function post(p){return p?{...p,revisions:state.revisions.filter(r=>r.postId===p.id).sort((a,b)=>b.revisionNumber-a.revisionNumber).slice(0,1).map(r=>({...r,media:state.links.filter(l=>l.revisionId===r.id).map(l=>({...l,media:find('media',{id:l.mediaId})})),targets:state.targets.filter(t=>t.revisionId===r.id)}))}:null;}
+    function rev(r){
+        return {...r,media:state.links.filter(l=>l.revisionId===r.id).map(l=>({...l,media:find('media',{id:l.mediaId})})),
+            approvals:state.decisions.filter(d=>d.revisionId===r.id).sort((a,b)=>b.decidedAt-a.decidedAt).slice(0,2),
+            targets:state.targets.filter(t=>t.revisionId===r.id).map(t=>({...t,queuePlans:t.queuePlans||state.plans.filter(p=>p.targetId===t.id).map(p=>({...p,dispatch:find('dispatches',{targetId:p.targetId})||null}))}))};
+    }
+    function post(p){return p?{...p,revisions:state.revisions.filter(r=>r.postId===p.id).sort((a,b)=>b.revisionNumber-a.revisionNumber).slice(0,1).map(rev)}:null;}
+    const postIdFor=p=>find('revisions',{id:p.revisionId}).postId;
+    function plan(p){
+        if(!p)return null;
+        const r=rev(find('revisions',{id:p.revisionId}));
+        return {...p,approval:find('decisions',{id:p.approvalId}),target:{...find('targets',{id:p.targetId}),revision:{...r,post:post(find('posts',{id:r.postId}))}}};
+    }
     const many=(table,rows)=>{rows.forEach(x=>create(table,x));return {count:rows.length};};
     const db={
         get state(){return state;},
         async $transaction(fn){const before=structuredClone(state);try{return await fn(db);}catch(e){state=before;throw e;}},
-        post:{create:async({data})=>create('posts',data),findUnique:async({where})=>post(find('posts',where)),findMany:async()=>state.posts.filter(p=>p.workspaceOwnerId&&!p.archivedAt).map(post),
+        post:{create:async({data})=>create('posts',data),findUnique:async({where})=>post(find('posts',where)),findMany:async({where})=>state.posts.filter(p=>p.workspaceOwnerId&&!p.archivedAt&&(!where.workspaceStatus||where.workspaceStatus.in.includes(p.workspaceStatus))).map(post),
             updateMany:async({where,data})=>({count:update('posts',where,data)?1:0})},
         postRevision:{create:async({data})=>create('revisions',data)},
         revisionMedia:{createMany:async({data})=>many('links',data),findFirst:async({where})=>state.links.find(l=>l.mediaId===where.mediaId&&!find('posts',{id:find('revisions',{id:l.revisionId}).postId}).archivedAt)},
         postTarget:{createMany:async({data})=>many('targets',data)},
-        approvalDecision:{findFirst:async({where})=>find('decisions',where),create:async({data})=>create('decisions',data)},
+        approvalDecision:{findFirst:async({where})=>find('decisions',where),create:async({data})=>create('decisions',{...data,decidedAt:new Date()})},
+        queueControl:{findUnique:async()=>state.control,update:async({data})=>Object.assign(state.control,data)},
+        queuePlan:{
+            findUnique:async({where})=>plan(find('plans',where)),create:async({data})=>create('plans',data),
+            updateMany:async({where,data})=>{
+                if(where.targetId)return {count:update('plans',where,data)?1:0};
+                const matching=state.plans.filter(p=>postIdFor(p)===where.target.revision.postId&&!where.state.notIn.includes(p.state)&&(!where.revisionId||where.revisionId.not!==p.revisionId));
+                matching.forEach(p=>Object.assign(p,data));return {count:matching.length};
+            }
+        },
+        socialConnection:{findUnique:async({where})=>find('connections',where)},
+        user:{findUnique:async({where})=>({...actors.find(u=>u.id===where.id),enabled:true,mustChangePassword:false})},
+        publicationDispatch:{
+            findUnique:async({where})=>find('dispatches',where)||null,
+            findFirst:async({where})=>state.dispatches.find(d=>{
+                const p=find('plans',{targetId:d.targetId}),q=where.queuePlan;
+                return p&&(typeof where.state==='string'?d.state===where.state:where.state.in.includes(d.state))&&(!q.targetId||p.targetId!==q.targetId.not)&&(!q.platformId||p.platformId===q.platformId)&&postIdFor(p)===q.target.revision.postId;
+            })||null,
+            findMany:async({where})=>state.dispatches.filter(d=>d.state===where.state&&find('plans',{targetId:d.targetId}).dueAt<=where.queuePlan.dueAt.lte),
+            create:async({data})=>{if(find('dispatches',{targetId:data.targetId}))throw Error('Duplicate dispatch');return create('dispatches',{...data,version:1});},
+            updateMany:async({where,data})=>{
+                if(!where.queuePlan)return {count:update('dispatches',where,data)?1:0};
+                const rows=state.dispatches.filter(d=>d.state===where.state&&postIdFor(find('plans',{targetId:d.targetId}))===where.queuePlan.target.revision.postId);
+                for(const d of rows)update('dispatches',{targetId:d.targetId},data);return {count:rows.length};
+            }
+        },
         auditEvent:{create:async({data})=>create('audit',data)},
         mediaAsset:{create:async({data})=>create('media',data),findUnique:async({where})=>find('media',where),
             findMany:async({where})=>state.media.filter(m=>m.workspaceManaged&&!m.archivedAt&&(!where.id?.in||where.id.in.includes(m.id))),
@@ -108,9 +147,20 @@ test('real HTTP workspace routes: protected media, owner writes, decisions, vers
         assert.equal(approve.status,200,JSON.stringify(approve.data));p=approve.data.data[0];assert.equal(p.status,'approved');
         assert.equal(db.state.decisions[0].revisionId,p.revisionId);
         assert.deepEqual(hooks,[{status:'approved',archived:false,decisions:1}]);
+        // Inject an already persisted receipt into the transaction test double.
+        db.state.targets.find(t=>t.revisionId===p.revisionId).queuePlans=[{dispatch:{state:'PUBLISHED',externalPostId:'provider_fixture'}}];
+        const publishedList=await request('/workspace/posts',{user:other});
+        assert.equal(publishedList.status,200);
+        const publishedRow=publishedList.data.data.items.find(row=>row.id===p.id);
+        assert.equal(publishedRow.displayStatus,'published');
+        assert.equal(publishedRow.status,'approved');
+        assert.equal(publishedRow.version,p.version);
+        assert.equal(db.state.posts[0].workspaceStatus,'approved');
+        assert.ok(!JSON.stringify(publishedRow).includes('provider_fixture'));
+
         assert.equal((await post('/posts/actions',{items:[item(before)],action:'delete'})).status,409);
         const edited=await post('/posts/actions',{items:[item(p)],action:'edit',values:{title:'Edited'}},staff);
-        assert.equal(edited.status,200,JSON.stringify(edited.data));p=edited.data.data[0];assert.equal(p.status,'pendingApproval');assert.equal(p.revisionNumber,2);
+        assert.equal(edited.status,200,JSON.stringify(edited.data));p=edited.data.data[0];assert.equal(p.status,'pendingApproval');assert.equal(p.revisionNumber,2);assert.equal(p.displayStatus,'pendingApproval');
         assert.equal((await post('/media/actions',{items:[item(media)]},staff)).data.data.protected,1);
         assert.equal((await post('/posts/actions',{items:[item(p)],action:'delete'},staff)).status,200);
         assert.equal((await post('/media/actions',{items:[item(media)]},staff)).data.data.changed,1);
@@ -145,4 +195,136 @@ test('SQL Server dependent DDL is compiled only after all additive columns exist
     assert.match(dependent,/N''draft'',N''pendingApproval'',N''approved'',N''scheduled'',N''rejected''/);
     assert.match(sql,/SET XACT_ABORT ON;[\s\S]*BEGIN TRANSACTION;[\s\S]*EXEC sys\.sp_executesql[\s\S]*COMMIT TRANSACTION;[\s\S]*ROLLBACK TRANSACTION;[\s\S]*THROW;/);
     // SQL Server actual compile/execution occurs in the installer rehearsal.
+});
+
+test('publication display uses only confirmed current revision targets and preserves workflow status',()=>{
+    const target=(state,externalPostId)=>({queuePlans:[{dispatch:{state,externalPostId}}]});
+    const receipt=target('PUBLISHED','facebook_123');
+    const manual=target('MANUAL_RECORDED','reported_123');
+    assert.equal(publicationDisplayStatus('scheduled',[receipt]),'published');
+    assert.equal(publicationDisplayStatus('scheduled',[receipt,{}]),'partiallyPublished');
+    assert.equal(publicationDisplayStatus('scheduled',[receipt,manual]),'partiallyPublished');
+    assert.equal(publicationDisplayStatus('approved',[manual]),'manualPublished');
+    assert.equal(publicationDisplayStatus('scheduled',[target('PUBLISHED',null)]),'publicationUncertain');
+    assert.equal(publicationDisplayStatus('scheduled',[target('SENDING')]),'publishing');
+    assert.equal(publicationDisplayStatus('scheduled',[target('UNCERTAIN')]),'publicationUncertain');
+    assert.equal(publicationDisplayStatus('scheduled',[target('BLOCKED')]),'publicationBlocked');
+    assert.equal(publicationDisplayStatus('scheduled',[target('ARMED')]),'scheduled');
+    assert.equal(publicationDisplayStatus('pendingApproval',[{}]),'pendingApproval');
+});
+
+
+test('single approval binds reviewed current destinations atomically and sends only on worker due time',async()=>{
+    const root=await mkdtemp(join(tmpdir(),'aosmm-single-approval-'));
+    const db=fakeDb(),key='c'.repeat(64),secret='FIXTURE_TOKEN_NOT_REAL_123456',storage=createStorage(root),sent=[];
+    let now=new Date();
+    const queue=createQueue(db,auth,{clock:()=>now,executionEnabled:true});
+    const execution=createExecution(db,auth,storage,key,{clock:()=>now,verify:async()=>({externalAccountId:'42'}),
+        publish:async args=>{sent.push(args.accountId);assert.equal(args.token,secret);return '42_123';}});
+    db.state.connections.push({platformId:'facebook',externalAccountId:'42',displayName:'Fixture Page',version:3,status:'VERIFIED',encryptedToken:createVault(key).seal('facebook','42',secret)});
+    const workspace=createWorkspace(db,auth,storage,queue,execution),legacy=createWorkspace(db,auth,storage,queue);
+    const config=readConfig({AOSMM_LOG_LEVEL:'silent'}),runtime=await startServer({config,port:0,auth,workspace});
+    const claims={user:admin};
+    const create=async(values=base)=>workspace.create({user:staff},{id:randomUUID(),status:'pendingApproval',values});
+    const item=p=>({id:p.id,version:p.version});
+    const bind=t=>({targetId:t.targetId,accountId:t.accountId,connectionVersion:t.connectionVersion});
+    async function request(path,body,user=admin){
+        const r=await fetch(runtime.url+'/api/v1/workspace'+path,{method:'POST',headers:{Origin:config.origins[0],'X-AOSMM-Request':'1',Authorization:'Bearer '+token(user),'Content-Type':'application/json'},body:JSON.stringify(body)});
+        return {status:r.status,data:await r.json()};
+    }
+    try{
+        // Older planning-only approval is never upgraded by a scan or reconnect.
+        const old=await create();await legacy.actions(claims,{action:'approve',items:[item(old)]});
+        await queue.tick();await execution.tick();assert.equal(db.state.dispatches.length,0);assert.equal(sent.length,0);
+        const future=new Date(Date.now()+86400000+14400000).toISOString();
+        const p=await create({...base,platforms:['facebook','x'],scheduleMode:'later',scheduleDate:future.slice(0,10),scheduleTime:future.slice(11,16)});
+        const body={items:[item(p)]};
+        assert.equal((await request('/posts/approval-preview',body,staff)).status,403);
+        const preview=await request('/posts/approval-preview',body);assert.equal(preview.status,200);
+        assert.ok(!JSON.stringify(preview).includes(secret));
+        const targets=preview.data.data.targets;assert.deepEqual(targets.map(t=>t.availability).sort(),['AUTOMATIC','MANUAL']);
+        const auto=targets.filter(t=>t.availability==='AUTOMATIC').map(bind);
+        assert.equal(auto[0].accountId,'42');
+        assert.equal((await request('/posts/actions',{...body,action:'approve',destinations:auto},staff)).status,403);
+        assert.equal((await request('/posts/actions',{...body,action:'approve'})).status,409);
+        assert.equal((await request('/posts/actions',{...body,action:'approve',destinations:[]})).status,409);
+        db.state.connections[0].version++;
+        assert.equal((await request('/posts/actions',{...body,action:'approve',destinations:auto})).status,409);
+        assert.equal(db.state.dispatches.length,0);assert.equal(db.state.decisions.filter(d=>d.revisionId===p.revisionId).length,0);
+        const refreshed=(await request('/posts/approval-preview',body)).data.data.targets.filter(t=>t.availability==='AUTOMATIC').map(bind);
+        db.state.control.paused=true;
+        const approved=await request('/posts/actions',{...body,action:'approve',destinations:refreshed});
+        assert.equal(approved.status,200,JSON.stringify(approved.data));assert.equal(approved.data.data[0].status,'scheduled');
+        assert.equal(db.state.dispatches.length,1);assert.equal(db.state.dispatches[0].state,'ARMED');assert.equal(db.state.dispatches[0].reason,'APPROVAL_AUTHORIZED');
+        assert.equal(db.state.dispatches[0].actorId,admin.id);assert.equal(sent.length,0);
+        assert.equal((await request('/posts/actions',{...body,action:'approve',destinations:refreshed})).status,409);
+        await execution.tick();assert.equal(sent.length,0);db.state.control.paused=false;
+        await execution.tick();assert.equal(sent.length,0);
+        now=new Date(approved.data.data[0].scheduledAt);await execution.tick();await execution.tick();
+        assert.deepEqual(sent,['42']);assert.equal(db.state.dispatches[0].state,'PUBLISHED');
+        assert.equal((await workspace.postsList(claims,50)).items.find(x=>x.id===p.id).displayStatus,'partiallyPublished');
+        // A revision of the same post may not repeat an already attempted destination.
+        const edited=(await workspace.actions(claims,{action:'edit',items:[item(approved.data.data[0])],values:{title:'Edited published post',scheduleMode:'afterApproval',scheduleDate:'',scheduleTime:''}}))[0];
+        const editedPreview=(await workspace.previewApproval(claims,[item(edited)])).targets;
+        assert.equal(editedPreview.find(t=>t.platformId==='facebook').availability,'PREVIOUS_ATTEMPT');
+        await workspace.actions(claims,{action:'approve',items:[item(edited)],destinations:[]});await execution.tick();assert.equal(sent.length,1);
+        const newTarget=editedPreview.find(t=>t.platformId==='facebook').targetId;
+        await assert.rejects(execution.arm(claims,newTarget,{version:0,accountId:'42',connectionVersion:4,expectedAccountId:'42'}),e=>e.status===409);
+        // An unconnected target does not become authorized when the account later connects.
+        db.state.connections[0].status='DISCONNECTED';
+        const unconnected=await create();const disconnected=(await workspace.previewApproval(claims,[item(unconnected)])).targets;
+        assert.equal(disconnected[0].availability,'NOT_CONNECTED');
+        db.state.connections[0].status='VERIFIED';
+        await assert.rejects(workspace.actions(claims,{action:'approve',items:[item(unconnected)],destinations:[]}),e=>e.status===409);
+        // A disconnected-at-confirmation target can be approved without any automatic dispatch.
+        db.state.connections[0].status='DISCONNECTED';
+        await workspace.actions(claims,{action:'approve',items:[item(unconnected)],destinations:[]});
+        db.state.connections[0].status='VERIFIED';await queue.tick();await execution.tick();
+        assert.equal(db.state.dispatches.length,1);assert.equal(sent.length,1);
+        // Batch failures roll back approval, plans, audit writes, and ARMED rows together.
+        const first=await create(),second=await create(),items=[item(first),item(second)];
+        const batch=(await workspace.previewApproval(claims,items)).targets.map(bind);
+        const count=db.state.dispatches.length,decisions=db.state.decisions.length,plans=db.state.plans.length;
+        const original=db.publicationDispatch.create;let writes=0;
+        db.publicationDispatch.create=async args=>{if(++writes===2)throw Error('Injected SQL failure');return original(args);};
+        await assert.rejects(workspace.actions(claims,{action:'approve',items,destinations:batch}),/Injected SQL failure/);
+        db.publicationDispatch.create=original;
+        assert.equal(db.state.dispatches.length,count);assert.equal(db.state.decisions.length,decisions);assert.equal(db.state.plans.length,plans);
+        assert.equal(db.state.posts.find(x=>x.id===first.id).workspaceStatus,'pendingApproval');
+        assert.equal(db.state.posts.find(x=>x.id===second.id).workspaceStatus,'pendingApproval');
+        // Immediate-after-approval text publishes on the worker, never in the approval HTTP request.
+        const immediate=await create(),immediateItems=[item(immediate)];
+        const immedBindings=(await workspace.previewApproval(claims,immediateItems)).targets.map(bind);
+        const immediatelyApproved=(await workspace.actions(claims,{action:'approve',items:immediateItems,destinations:immedBindings}))[0];
+        assert.equal(immediatelyApproved.scheduledAt,null);assert.ok(immediatelyApproved.publicationDueAt);assert.equal(sent.length,1);
+        await execution.tick();await execution.tick();assert.deepEqual(sent,['42','42']);
+        assert.equal((await workspace.postsList(claims,50)).items.find(x=>x.id===immediate.id).displayStatus,'published');
+
+    }finally{await runtime.stop();await rm(root,{recursive:true,force:true});}
+});
+
+test('removing scheduled content atomically cancels authorization, preserves receipts and rejects an active claim',async()=>{
+    const db=fakeDb(),queue=createQueue(db,auth,{executionEnabled:true});
+    const storage={open:async()=>{}},key='e'.repeat(64);
+    const execution=createExecution(db,auth,storage,key,{verify:async()=>({externalAccountId:'42'}),publish:async()=>{throw Error('must not publish');}});
+    db.state.connections.push({platformId:'facebook',externalAccountId:'42',displayName:'Fixture',version:1,status:'VERIFIED',encryptedToken:createVault(key).seal('facebook','42','FIXTURE_TOKEN_NOT_REAL_123456')});
+    const workspace=createWorkspace(db,auth,storage,queue,execution),claims={user:admin};
+    const create=async()=>{
+        const p=await workspace.create(claims,{id:randomUUID(),status:'pendingApproval',values:base});
+        const item={id:p.id,version:p.version};
+        const targets=(await workspace.previewApproval(claims,[item])).targets.map(({targetId,accountId,connectionVersion})=>({targetId,accountId,connectionVersion}));
+        return (await workspace.actions(claims,{action:'approve',items:[item],destinations:targets}))[0];
+    };
+    const p=await create(),d=db.state.dispatches[0];
+    await workspace.actions(claims,{action:'delete',items:[{id:p.id,version:p.version}]});
+    assert.equal(d.state,'CANCELLED');assert.equal(d.reason,'POST_ARCHIVED');
+    assert.equal(db.state.plans[0].state,'INVALIDATED');
+    assert.equal((await workspace.postsList(claims,50)).items.length,0);
+    const next=await create(),sending=db.state.dispatches.at(-1);
+    sending.state='SENDING';
+    await assert.rejects(workspace.actions(claims,{action:'delete',items:[{id:next.id,version:next.version}]}),e=>e.status===409);
+    assert.equal(db.state.posts.find(x=>x.id===next.id).archivedAt,null);
+    const receipt=db.state.dispatches.at(-1);receipt.state='PUBLISHED';receipt.externalPostId='42_99';
+    await workspace.actions(claims,{action:'delete',items:[{id:next.id,version:next.version}]});
+    assert.equal(receipt.state,'PUBLISHED');assert.equal(receipt.externalPostId,'42_99');
 });

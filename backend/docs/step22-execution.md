@@ -4,11 +4,12 @@
 
 Step 21's existing approved records, connections, credentials, media and database
 are preserved. The migration only adds PublicationDispatch; there are no
-automatic authorization rows. No existing approval starts external publishing.
-An administrator must separately authorize **each exact approved platform
-target** after inspecting the caption, media, scheduled time and verified
-destination. A target that is already due may publish immediately after
-confirmation. There is no global enable switch and no paid API.
+automatic authorization rows. The single-approval update does not arm old
+unarmed approvals. New administrator approvals review exact destination account
+IDs, versions, captions, media, and schedules in Approval Center and atomically
+create one authorization per eligible supported target. A due post may publish
+on the next worker tick. Older unarmed, blocked or cancelled targets still
+require explicit destination review. There is no global enable switch or paid API.
 
 ## Connector coverage for the current local-only deployment
 
@@ -43,20 +44,21 @@ no Instagram media connector in this version, by design.
 
 ## Workflow
 
-1. Create content and submit it for approval. Approve it through the current
-   administrator approval workflow. Open Publishing Queue.
-2. Open Publication details for the exact destination. Verify the rendered
-   caption, filenames, actual account ID and due time. For an eligible
-   Facebook/Threads target, choose Authorize scheduled publication and confirm
-   the actual external action. A due post may be sent on the next worker tick.
+1. Create content and submit it for administrator approval.
+2. In Approval Center, review the exact destination preview, caption, files and
+   Dubai schedule. Confirm approval once. Verified, supported Facebook/Threads
+   targets are armed by that transaction; manual, disconnected and previously
+   attempted targets are not. Account-version changes require reopening the
+   approval preview. Older/unarmed or blocked targets can be reviewed explicitly
+   in Publication details. A due authorized post may be sent on the next tick.
 3. Keep the backend running. Every ten seconds a single worker scans up to five
    due authorized rows. Pausing the shared queue blocks new dispatch; cancellation
    works only before the durable claim. Once a provider request begins it cannot
    be undone by pausing, editing, logout, or stopping the process.
 4. Refresh status. A provider-confirmed ID is stored in the ledger and appears
-   on the queue row's Publication details. The top-level content status remains
-   an approval/scheduling status because a post can have multiple destinations.
-   No metrics or aggregate publication analytics are fabricated.
+   in Publication details. Workspace views now project actual confirmed,
+   partial, manual-reported, blocked and uncertain status separately from saved
+   approval/scheduling status. No fake publication or analytics is introduced.
 5. For manual publication select Reserve manual handoff when due. This
    permanently prevents direct execution for that target. Download approved
    files, copy the caption and use the official site. Recheck approval/pause
@@ -92,7 +94,7 @@ credential version, provider identity and media SHA-256. It holds read locks
 while the one bounded POST is in flight, so changes may briefly wait or fail.
 A crashed SENDING row is intentionally not reclaimed. This is conservative
 at-most-once dispatch, **not provider-guaranteed exactly-once delivery**.
-Create a new revision only for genuinely new content, not to evade uncertainty.
+A previous external attempt or manual reservation on the same post/platform blocks automatic and exceptional authorization of later revisions. Use an intentional new draft to publish genuinely new content; never duplicate an uncertain external attempt.
 
 Bearer credentials are decrypted only server-side from Step 21's vault;
 fixed official HTTPS endpoints, bounded responses, no redirect or raw provider
@@ -104,6 +106,8 @@ No external network call is made by installer or tests.
 ## API
 All protected with administrator role, valid session and existing CSRF
 requirements, strict JSON, optimistic versions; no client-supplied URL/token.
+- POST /api/v1/workspace/posts/approval-preview — review exact immutable revisions and current target/account bindings.
+- POST /api/v1/workspace/posts/actions — approve with reviewed automatic target IDs, account IDs and connection versions; authorization commits with the approval.
 - GET /api/v1/execution/{targetId} — per-target history, caption, current guard.
 - POST /api/v1/execution/{targetId}/authorize — version, connectionVersion,
   expectedAccountId, confirmation=AUTHORIZE_PUBLICATION.

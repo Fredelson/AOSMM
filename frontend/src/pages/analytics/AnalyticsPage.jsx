@@ -4,6 +4,7 @@ import { Alert, Box, Button, Paper, Typography, TextField, MenuItem, CircularPro
 import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import SocialEngagement from './SocialEngagement';
 import usePostStore from '../../stores/usePostStore';
+import { displayStatus } from '../../utils/postWorkflow';
 import { day, summarize, csv, statusLabels, platformLabels } from '../../utils/analytics';
 const palette=['#94A3B8','#D4AF37','#15803D','#DC2626','#2563EB','#0B1D36','#9333EA','#64748B'];
 const panel={p:2.5,borderRadius:3,minWidth:0};
@@ -22,10 +23,10 @@ function LocalAnalytics() {
     useEffect(()=>{let active=true; load().then(()=>{if(active)setLoading(false);}).catch(e=>{if(active){setError(e.message||'Unable to load posts');setLoading(false);}});return()=>{active=false;};},[load,revision]);
     const valid=!range.from||!range.to||range.from<=range.to;
     const report=summarize(posts,range.from,range.to,platform);
-    const count=status=>report.rows.filter(p=>p.status===status).length;
+    const count=status=>report.rows.filter(p=>displayStatus(p)===status).length;
     function refresh(){setLoading(true);setError('');setRevision(v=>v+1);}
     function exportReport(kind){
-        const rows=kind==='approval' ? [['Post ID','Title','Decision','Dubai date','UTC timestamp','Reason'],...report.decisions.map(e=>[e.id,e.title,e.action,day(e.at),e.at,e.reason])] : [['Post ID','Title','Created Dubai date','Current status','Type','Platforms','Scheduled UTC'],...report.rows.map(p=>[p.id,p.values?.title,day(p.createdAt),statusLabels[p.status]||'Unknown',p.values?.contentType,(p.values?.platforms||[]).join('; '),p.scheduledAt])];
+        const rows=kind==='approval' ? [['Post ID','Title','Decision','Dubai date','UTC timestamp','Reason'],...report.decisions.map(e=>[e.id,e.title,e.action,day(e.at),e.at,e.reason])] : [['Post ID','Title','Created Dubai date','Current status','Type','Platforms','Scheduled UTC'],...report.rows.map(p=>[p.id,p.values?.title,day(p.createdAt),statusLabels[displayStatus(p)]||'Unknown',p.values?.contentType,(p.values?.platforms||[]).join('; '),p.scheduledAt])];
         const url=URL.createObjectURL(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`AOSMM-${kind}-${range.from||'all'}-${range.to||'all'}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
     const disabled=loading||Boolean(error||storeError)||!valid;

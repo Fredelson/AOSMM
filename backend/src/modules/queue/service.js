@@ -4,6 +4,7 @@
 import {admin,audit,transaction,AuthError} from '../auth/service.js';
 import {MANUAL_PLATFORMS} from '../social/provider.js';
 import {forbidden,conflict} from '../workspace/validation.js';
+import {cancelArchivedPost} from '../workspace/cleanup.js';
 export const CONTROL_ID='global', BATCH_SIZE=20;
 const terminal=['EXPIRED','INVALIDATED'];
 const approvedStatuses=['approved','scheduled'];
@@ -35,7 +36,7 @@ const publicControl=c=>({paused:c.paused,version:c.version,lastTickAt:iso(c.last
 function effective(row,paused,now){
     const revision=row.target.revision,p=revision.post;
     const valid=Boolean(p.workspaceOwnerId&&!p.archivedAt&&approvedStatuses.includes(p.workspaceStatus)&&p.revisions[0]?.id===row.revisionId);
-    return {id:row.targetId,postId:p.id,revisionId:row.revisionId,revisionNumber:revision.revisionNumber,title:revision.title,platformId:row.platformId,
+    return {id:row.targetId,postId:p.id,revisionId:row.revisionId,revisionNumber:revision.revisionNumber,archived:Boolean(p.archivedAt),title:revision.title,platformId:row.platformId,
         ...queueState(row,paused,now,valid),...(row.dispatch?{dispatch:row.dispatch}:{}),storedState:row.state,dueAt:iso(row.dueAt),expiresAt:iso(row.expiresAt),updatedAt:iso(row.updatedAt)};
 }
 /** Inject clock for deterministic unit tests. All writes share serializable transactions. */
@@ -48,6 +49,7 @@ export function createQueue(db,auth,{clock=()=>new Date(),executionEnabled=false
     async function syncPost(tx,postId,{now=clock(),settings,actorId=null}={}){
         const p=await tx.post.findUnique({where:{id:postId},include:postInclude});
         const revision=currentApproved(p);
+        if(executionEnabled&&p?.archivedAt)await cancelArchivedPost(tx,postId,actorId);
         // Invalidate every old active plan on edit, resubmit, or archive. Terminal
         // rows remain evidence; they can never be reused for a new revision.
         const invalidated=await tx.queuePlan.updateMany({where:{target:{revision:{postId}},state:{notIn:terminal},
@@ -93,11 +95,11 @@ export function createQueue(db,auth,{clock=()=>new Date(),executionEnabled=false
     return {
         syncPost, tick:()=>run(),
         reconcile:claims=>run(claims),
-        async list(claims,limit,cursor){
+        async list(claims,limit,cursor,scope='all'){
             return transaction(db,async tx=>{
                 await privileged(tx,claims);
                 const c=await control(tx),now=clock();
-                const rows=await tx.queuePlan.findMany({where:cursor?{targetId:{gt:cursor}}:{},orderBy:{targetId:'asc'},take:limit+1,include:executionEnabled?{...includes,dispatch:{select:{state:true,reason:true,externalPostId:true}}}:includes});
+                const rows=await tx.queuePlan.findMany({where:{...(cursor?{targetId:{gt:cursor}}:{}),...(scope==='active'?{state:{not:'INVALIDATED'},target:{revision:{post:{archivedAt:null,workspaceOwnerId:{not:null}}}}}:{})},orderBy:{targetId:'asc'},take:limit+1,include:executionEnabled?{...includes,dispatch:{select:{state:true,reason:true,externalPostId:true}}}:includes});
                 return {items:rows.slice(0,limit).map(r=>effective(r,c.paused,now)),nextCursor:rows.length>limit?rows[limit-1].targetId:null,
                     control:publicControl(c),serverTime:iso(now),externalPublishingEnabled:executionEnabled};
             });

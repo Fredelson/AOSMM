@@ -49,6 +49,58 @@ test('provider checks only fixed official HTTPS endpoints, uses bearer header, a
     assert.equal(expectedMatches('instagram','@Business',{displayName:'@business'}),true);
     assert.equal(expectedMatches('facebook','43',{externalAccountId:'42'}),false);
 });
+test('Unified Login identity uses exact numeric Instagram node and keeps all legacy platform checks',async()=>{
+    const id='17841450000000001',calls=[];
+    const verify=createProvider(async(url,opt)=>{
+        calls.push({url,opt});
+        return json({id,username:'fixture_ig'});
+    });
+    assert.deepEqual(await verify('instagram',token,id),{externalAccountId:id,displayName:'@fixture_ig'});
+    assert.equal(calls[0].url,'https://graph.facebook.com/v27.0/'+id+'?fields=id,username');
+    assert.equal(calls[0].opt.headers.Authorization,'Bearer '+token);
+    assert.equal(calls[0].opt.method,'GET');
+    assert.equal(calls[0].opt.redirect,'error');
+    assert.equal(expectedMatches('instagram',id,{externalAccountId:id,displayName:'@fixture_ig'}),true);
+    assert.equal(expectedMatches('instagram','44',{externalAccountId:id,displayName:'@fixture_ig'}),false);
+    await assert.rejects(verify('instagram',token,'445'),e=>e.code==='SOCIAL_IDENTITY_MISMATCH');
+    assert.equal(calls.length,2,'Mismatch must not fall back to a different account');
+    await verify('instagram',token,'https://not-meta.invalid/');
+    assert.ok(calls[2].url.startsWith('https://graph.instagram.com/'));
+});
+test('Instagram numeric recheck retains legacy login compatibility without retrying outages',async()=>{
+    const calls=[];
+    const verify=createProvider(async url=>{
+        calls.push(url);
+        return url.startsWith('https://graph.facebook.com/')?json({error:{code:190}},400):json({user_id:'43',id:'543',username:'business'});
+    });
+    assert.deepEqual(await verify('instagram',token,'43'),{externalAccountId:'43',displayName:'@business'});
+    assert.equal(calls.length,2);
+    await assert.rejects(verify('instagram',token,'44'),e=>e.code==='SOCIAL_IDENTITY_MISMATCH');
+    let attempts=0;
+    await assert.rejects(createProvider(async()=>{attempts++;throw Error(token);})('instagram',token,'43'),e=>e.code==='SOCIAL_UNAVAILABLE'&&!e.message.includes(token));
+    assert.equal(attempts,1);
+});
+test('Unified Instagram connect and recheck bind exact stored ID without disclosing token or overwriting a different account',async()=>{
+    const db=memory(),id='17841450000000001',calls=[];
+    let returned=id;
+    const verify=createProvider(async(url,opt)=>{
+        calls.push(url);
+        assert.equal(opt.headers.Authorization,'Bearer '+token);
+        return json({id:returned,username:'fixture_ig'});
+    });
+    const service=createSocial(db,auth,key,{verify}),claims={user:admin};
+    const input={version:1,expectedIdentity:id,accessToken:token};
+    const result=await service.connect(claims,'instagram',input);
+    assert.equal(result.status,'VERIFIED');assert.equal(result.externalAccountId,id);assert.equal(result.publishingPermissionVerified,false);
+    assert.ok(!JSON.stringify(result).includes(token));
+    assert.equal((await service.recheck(claims,'instagram',2)).status,'VERIFIED');
+    assert.deepEqual(calls,[...Array(2)].map(()=> 'https://graph.facebook.com/v27.0/'+id+'?fields=id,username'));
+    returned='44';
+    await assert.rejects(service.connect(claims,'instagram',{...input,version:3}),e=>e.code==='SOCIAL_IDENTITY_MISMATCH');
+    assert.equal(db.state.rows.find(r=>r.platformId==='instagram').externalAccountId,id);
+    assert.equal((await service.recheck(claims,'instagram',3)).status,'REAUTH_REQUIRED');
+    assert.ok(!JSON.stringify(db.state.audit).includes(token));
+});
 test('invalid token, personal Facebook identity, oversized and malformed provider responses fail closed',async()=>{
     const invalid=createProvider(async()=>json({error:{code:190,message:token}},400));
     await assert.rejects(invalid('facebook',token),e=>e.code==='SOCIAL_REAUTHORIZE'&&!e.message.includes(token));

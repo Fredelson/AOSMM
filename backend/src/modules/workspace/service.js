@@ -5,7 +5,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {admin,audit,transaction} from '../auth/service.js';
 import {fields,parse,validateContent,scheduled,scheduleInstant,conflict,forbidden,invalid,notFound} from './validation.js';
 
-const revisionInclude={media:{orderBy:{position:'asc'},include:{media:true}},targets:true};
+const revisionInclude={media:{orderBy:{position:'asc'},include:{media:true}},targets:{include:{queuePlans:{select:{dueAt:true,dispatch:{select:{state:true,externalPostId:true}}}}}}};
 const postInclude={revisions:{orderBy:{revisionNumber:'desc'},take:1,include:revisionInclude}};
 const date=x=>x?new Date(x).toISOString():null;
 const stableId=key=>{
@@ -21,16 +21,37 @@ export function mediaView(row,user){
         displayName:row.displayName||row.originalName,sha256:row.sha256,version:row.workspaceVersion,
         ownerId:row.uploadedById,canEdit:mayEdit(user,row.uploadedById)};
 }
+// Presentation-only summary of the latest revision. No change to workflow status,
+// authorization, dispatch, or database records. A manual report is not an API receipt.
+export function publicationDisplayStatus(workflowStatus, targets){
+    const states=(targets||[]).map(target=>{
+        const dispatch=target.queuePlans?.[0]?.dispatch;
+        if(dispatch?.state==='PUBLISHED')return dispatch.externalPostId?'PUBLISHED':'UNCERTAIN';
+        return dispatch?.state;
+    });
+    if(!states.length)return workflowStatus;
+    const confirmed=states.filter(state=>state==='PUBLISHED').length;
+    if(confirmed===states.length)return 'published';
+    if(confirmed)return 'partiallyPublished';
+    if(states.every(state=>state==='MANUAL_RECORDED'))return 'manualPublished';
+    if(states.includes('UNCERTAIN'))return 'publicationUncertain';
+    if(states.includes('SENDING'))return 'publishing';
+    if(states.includes('MANUAL_RECORDED'))return 'partiallyManual';
+    if(states.includes('BLOCKED'))return 'publicationBlocked';
+    return workflowStatus;
+}
 function view(post,user){
     const r=post.revisions[0];
     if(!r?.workspaceJson)throw new Error('Managed revision missing workspace metadata.');
     const v=json(r.workspaceJson,{});
+    const dueTimes=(r.targets||[]).flatMap(t=>(t.queuePlans||[]).map(q=>+new Date(q.dueAt))).filter(Number.isFinite);
     const {mediaIds:unused,...values}=v;
     void unused;
     return {id:post.id,ownerId:post.workspaceOwnerId,canEdit:mayEdit(user,post.workspaceOwnerId),
-        status:post.workspaceStatus,version:post.workspaceVersion,revisionId:r.id,revisionNumber:r.revisionNumber,
+        status:post.workspaceStatus,displayStatus:publicationDisplayStatus(post.workspaceStatus,r.targets),version:post.workspaceVersion,revisionId:r.id,revisionNumber:r.revisionNumber,
         createdAt:date(post.createdAt),updatedAt:date(post.updatedAt),
         scheduledAt:scheduled(v)===null?null:new Date(scheduled(v)).toISOString(),
+        publicationDueAt:dueTimes.length?new Date(Math.min(...dueTimes)).toISOString():null,
         values:{...values,media:r.media.map(x=>mediaView(x.media,user))},
         approvalHistory:json(post.workspaceHistoryJson,[]),legacy:json(post.workspaceLegacyJson,null),
         repeatOf:post.workspaceSourceKey?.startsWith('repeat:')?post.workspaceSourceKey.split(':')[1]:undefined};
@@ -78,9 +99,29 @@ async function createPost(db,user,id,v,status,sourceKey=null,legacy=null){
     return view(await loadPost(db,id),user);
 }
 function page(rows,limit,map){return {items:rows.slice(0,limit).map(map),nextCursor:rows.length>limit?rows[limit-1].id:null};}
-export function createWorkspace(db,auth,storage,queue=null){
+export function createWorkspace(db,auth,storage,queue=null,execution=null){
+    async function approvalTargets(tx,user,items){
+        if(!admin(user))throw forbidden();
+        const results=[];
+        for(const item of items){
+            const p=await checkedPost(tx,user,item,true);
+            if(p.workspaceStatus!=='pendingApproval')throw conflict('Only pending posts can be reviewed.');
+            if(execution)results.push(...await execution.approvalPreview(tx,p));
+            else results.push(...p.revisions[0].targets.map(t=>({postId:p.id,targetId:t.id,platformId:t.platformId,caption:t.caption??p.revisions[0].caption,availability:'MANUAL'})));
+        }
+        return results;
+    }
+    function checkReviewed(destinations,targets){
+        const automatic=targets.filter(t=>t.availability==='AUTOMATIC');
+        const reviewed=new Map(destinations.map(t=>[t.targetId,t]));
+        if(automatic.length!==destinations.length||reviewed.size!==destinations.length||
+            automatic.some(t=>{const d=reviewed.get(t.targetId);return !d||d.accountId!==t.accountId||d.connectionVersion!==t.connectionVersion;}))
+            throw conflict('Publishing destinations changed. Close and reopen approval to review the current accounts.');
+        return automatic;
+    }
     async function write(claims,fn){return transaction(db,async tx=>fn(tx,await auth.current(claims,tx)));}
     return {
+        async previewApproval(claims,items){return write(claims,async(tx,user)=>({targets:await approvalTargets(tx,user,items)}));},
         async mediaList(claims,limit,cursor){
             const rows=await db.mediaAsset.findMany({where:{workspaceManaged:true,archivedAt:null,...(cursor?{id:{gt:cursor}}:{})},orderBy:{id:'asc'},take:limit+1});
             return page(rows,limit,r=>mediaView(r,claims.user));
@@ -166,6 +207,13 @@ export function createWorkspace(db,auth,storage,queue=null){
             return write(claims,async(tx,user)=>{
                 const review=['approve','reject'].includes(input.action);
                 if(review&&!admin(user))throw forbidden();
+                // New production approvals must acknowledge the displayed exact account/version bindings.
+                // Legacy diagnostic instances without an execution service remain planning-only.
+                let approvedTargets=[];
+                if(input.action==='approve'&&execution){
+                    if(!input.destinations)throw conflict('Review publishing destinations before approving.');
+                    approvedTargets=checkReviewed(input.destinations,await approvalTargets(tx,user,input.items));
+                }
                 const results=[];
                 for(const item of input.items){
                     const p=await checkedPost(tx,user,item,review),status=p.workspaceStatus,r=p.revisions[0];
@@ -198,6 +246,11 @@ export function createWorkspace(db,auth,storage,queue=null){
                     if(changed)await revision(tx,p.id,user.id,r.revisionNumber+1,v);
                     await saveStatus(tx,p,{workspaceStatus:next},event(input.action,status,next,user.id,reason,approvalId));
                     if(queue&&(['approved','scheduled'].includes(status)||['approved','scheduled'].includes(next)))await queue.syncPost(tx,p.id,{actorId:user.id});
+                    if(input.action==='approve'&&execution){
+                        if(!queue)throw conflict('Publishing queue is not available.');
+                        for(const target of approvedTargets.filter(t=>t.postId===p.id))
+                            await execution.armApproved(tx,target,approvalId,user);
+                    }
                     await audit(tx,user.id,'POST_'+input.action.toUpperCase(),'Post',p.id,{status:next,approvalId});
                     results.push(view(await loadPost(tx,p.id),user));
                 }

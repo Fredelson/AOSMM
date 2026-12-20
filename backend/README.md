@@ -50,7 +50,7 @@ preparation for TikTok and X. No external publishing is enabled. See
 Step 22 adds a durable, explicit per-target authorization/dispatch ledger.
 Supported Facebook and Threads posts can make one authorized external
 request; Instagram and unsupported media have a tracked manual fallback.
-Existing approvals alone cannot dispatch. See [execution workflow and safety
+Older unarmed approvals do not dispatch automatically. New administrator approvals arm only eligible reviewed destinations in the same transaction. See [execution workflow and safety
 model](docs/step22-execution.md).
 
 ## Step 23

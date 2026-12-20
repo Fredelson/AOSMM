@@ -1,6 +1,7 @@
 /** Dubai-local batch plans; every new or modified post requires manual approval. */
 import { dubaiToday, scheduleInstant, validateSchedule } from "./scheduleUtils";
 import { createContentSchema } from "../schemas/createContentSchema";
+import { displayStatus } from "./postWorkflow";
 import { PLATFORM_LABELS } from "../constants/platforms";
 export function batchSlots(date,time,count,intervalMinutes,now=Date.now()) {
     const start=scheduleInstant(date,time);
@@ -49,5 +50,5 @@ export function campaignGroups(posts) {
         if(!groups.has(name))groups.set(name,{name,posts:[]});
         groups.get(name).posts.push(p);
     }
-    return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(g=>({...g,platforms:[...new Set(g.posts.flatMap(p=>p.values?.platforms||[]))].map(id=>PLATFORM_LABELS[id]||id),pending:g.posts.filter(p=>p.status==="pendingApproval").length,scheduled:g.posts.filter(p=>p.status==="scheduled").length,published:g.posts.filter(p=>p.status==="published").length}));
+    return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(g=>({...g,platforms:[...new Set(g.posts.flatMap(p=>p.values?.platforms||[]))].map(id=>PLATFORM_LABELS[id]||id),pending:g.posts.filter(p=>p.status==="pendingApproval").length,scheduled:g.posts.filter(p=>displayStatus(p)==="scheduled").length,published:g.posts.filter(p=>displayStatus(p)==="published").length}));
 }

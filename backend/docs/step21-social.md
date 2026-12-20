@@ -14,7 +14,7 @@ media, user and analytics records are retained.
 | Channel | This release | Later work |
 | --- | --- | --- |
 | Facebook | Verify authorized Page token against expected numeric Page ID | Page publishing and insight permissions, actual approved worker |
-| Instagram | Verify Instagram Login professional-account token against expected username | Publishing eligibility, public media delivery and approved worker |
+| Instagram | Verify Unified Login token against numeric Instagram asset ID, or legacy Instagram Login token against expected username | Publishing eligibility, public media delivery and approved worker |
 | Threads | Verify authorized token against expected username | Publishing permissions and approved worker |
 | TikTok | Due approved revision can be prepared for handoff to official upload page | Manual publication; no internal Direct Post API enabled |
 | X | Due approved revision can be prepared for handoff to official compose page | Manual publication; no paid API enabled |
@@ -44,11 +44,14 @@ installation or offline diagnostics.
    (not a personal-profile token), with identity access (the applicable Page
    permissions, e.g. pages_show_list / pages_read_engagement, depend on your
    app and ownership). Enter the numeric Page ID and token. For Instagram
-   use a professional-account token from **Instagram Login**, with the
-   applicable instagram_business_basic permission; a Facebook Login token is
-   not an interchangeable credential. For Threads use an authorized Threads
-   access token with threads_basic. Use the expected actual username for
-   Instagram and Threads. Request only the permissions needed for this step.
+   enter the exact numeric Instagram account ID and an authorized **Unified Login**
+   system-user token with Instagram identity access. This checks the specific asset
+   on graph.facebook.com/v27.0; the legacy Instagram Login professional-account token
+   can still be checked by its username on graph.instagram.com. An unrelated Facebook
+   Page token is not an interchangeable credential. For Threads use the actual
+   username and an authorized Threads token with threads_basic. Request only the
+   permissions needed for this step. This compatibility update adds identity verification,
+   not Instagram automatic publication or Unified Login analytics.
 5. Click Verify and connect. A matching provider identity becomes VERIFIED
    with its timestamp. A wrong token, unsupported identity, or mismatch will
    fail closed; a failed replacement does not overwrite the previous

@@ -34,7 +34,7 @@ export function createSocial(db,auth,secret,{verify=createProvider(),clock=()=>n
         async connect(claims,platform,{version,expectedIdentity,accessToken}){
             // Validate authorization and version before any token leaves this computer.
             await transaction(db,async tx=>{await privileged(tx,claims);await current(tx,platform,version);});
-            const identity=await verify(platform,accessToken);
+            const identity=await verify(platform,accessToken,expectedIdentity);
             if(!expectedMatches(platform,expectedIdentity,identity))throw new AuthError(422,'SOCIAL_IDENTITY_MISMATCH','The provider returned a different account. Verify the account ID or handle.');
             const encryptedToken=vault.seal(platform,identity.externalAccountId,accessToken);
             return transaction(db,async tx=>{
@@ -50,13 +50,13 @@ export function createSocial(db,auth,secret,{verify=createProvider(),clock=()=>n
                 let token;
                 try{token=vault.open(platform,row.externalAccountId,row.encryptedToken);}
                 catch{throw new AuthError(422,'SOCIAL_REAUTHORIZE','Reconnect the credential after installation-key rotation.');}
-                const identity=await verify(platform,token);
+                const identity=await verify(platform,token,row.externalAccountId);
                 if(identity.externalAccountId!==row.externalAccountId)throw new AuthError(422,'SOCIAL_REAUTHORIZE','Provider account identity changed. Reconnect the account.');
                 data={displayName:identity.displayName,status:'VERIFIED',lastCheckedAt:clock()};
             }catch(error){
                 // Only sanitized provider classes influence the status. Keep ciphertext to
                 // permit a retry after a transient outage; never claim continuing validity.
-                data={status:error?.code==='SOCIAL_REAUTHORIZE'?'REAUTH_REQUIRED':'UNAVAILABLE',lastCheckedAt:clock()};
+                data={status:['SOCIAL_REAUTHORIZE','SOCIAL_IDENTITY_MISMATCH'].includes(error?.code)?'REAUTH_REQUIRED':'UNAVAILABLE',lastCheckedAt:clock()};
             }
             return transaction(db,async tx=>{
                 const user=await privileged(tx,claims),latest=await current(tx,platform,version);
