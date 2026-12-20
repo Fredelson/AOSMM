@@ -12,7 +12,10 @@ const unique=items=>new Set(items.map(i=>i.id)).size===items.length;
 const items=z.array(item).min(1).max(50).refine(unique);
 const slot=z.object({scheduleDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),scheduleTime:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)}).strict();
 const actionSchema=z.discriminatedUnion('action',[
-    ...['approve','submit','delete'].map(action=>z.object({action:z.literal(action),items}).strict()),
+    z.object({action:z.literal('approve'),items,destinations:z.array(z.object({
+        targetId:uuid,accountId:z.string().regex(/^\d{1,32}$/),connectionVersion:z.number().int().positive().max(2147483646)
+    }).strict()).max(250).refine(rows=>new Set(rows.map(r=>r.targetId)).size===rows.length).optional()}).strict(),
+    ...['submit','delete'].map(action=>z.object({action:z.literal(action),items}).strict()),
     z.object({action:z.literal('reject'),items,reason:z.string().trim().min(1).max(1000)}).strict(),
     z.object({action:z.literal('edit'),items,values:editFields}).strict(),
     z.object({action:z.literal('reschedule'),items,slot}).strict(),
@@ -60,6 +63,7 @@ export function workspaceRoutes(workspace,auth,config){
         const input=parse(z.object({version:z.number().int().positive(),values:fields,status}).strict(),req.body);
         return success(req,res,await workspace.updateDraft(req.auth,{id:parse(uuid,req.params.id),version:input.version},input.values,input.status));
     });
+    router.post('/posts/approval-preview',async(req,res)=>success(req,res,await workspace.previewApproval(req.auth,parse(z.object({items}).strict(),req.body).items)));
     router.post('/posts/actions',async(req,res)=>success(req,res,await workspace.actions(req.auth,parse(actionSchema,req.body))));
     router.post('/posts/:id/repeat',async(req,res)=>{
         const input=parse(slot.extend({version:z.number().int().positive(),count:z.number().int().min(1).max(50),interval:z.number().int().min(1).max(10080)}).strict(),req.body);

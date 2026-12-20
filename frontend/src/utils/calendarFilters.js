@@ -1,4 +1,5 @@
 /** Step 8.7: pure, read-only filters for saved posts. */
+import { displayStatus } from "./postWorkflow";
 export const DEFAULT_FILTERS = Object.freeze({ platform: "all", contentType: "all", status: "all", search: "" });
 
 // Count active criteria, ignoring whitespace-only searches.
@@ -13,7 +14,7 @@ export function filterCalendarPosts(posts, filters) {
         const values = post.values || {};
         return (filters.platform === "all" || (values.platforms || []).includes(filters.platform))
             && (filters.contentType === "all" || values.contentType === filters.contentType)
-            && (filters.status === "all" || post.status === filters.status)
+            && (filters.status === "all" || displayStatus(post) === filters.status)
             && (!query || [values.title || "Untitled draft", values.caption,values.campaign,...Object.values(values.platformCaptions||{})].some(value => String(value || "").toLowerCase().includes(query)));
     });
 }

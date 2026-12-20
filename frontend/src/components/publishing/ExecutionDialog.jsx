@@ -1,9 +1,9 @@
-/** An explicit per-destination authorization, never a global auto-publish switch. */
+/** Monitor the durable dispatch. Explicit authorization remains only for legacy or exception targets. */
 import {useEffect,useState} from "react";
 import {Alert,Button,Chip,Dialog,DialogActions,DialogContent,DialogTitle,Stack,TextField,Typography} from "@mui/material";
 import {api} from "../../auth/session";
 const official={facebook:"https://www.facebook.com/",instagram:"https://www.instagram.com/",threads:"https://www.threads.com/",tiktok:"https://www.tiktok.com/upload",x:"https://x.com/compose/post"};
-const labels={ARMED:"Authorized · waiting for due time",BLOCKED:"Blocked before external request",CANCELLED:"Authorization cancelled",SENDING:"Sending or interrupted · do not retry",UNCERTAIN:"Outcome uncertain · do not retry",PUBLISHED:"Provider confirmed publication",MANUAL:"Manual handoff · not published",MANUAL_RECORDED:"Administrator reported publication (unverified)"};
+const labels={ARMED:"Authorized · waiting for due time",BLOCKED:"Blocked before publication",CANCELLED:"Authorization cancelled",SENDING:"Sending or interrupted · do not retry",UNCERTAIN:"Outcome uncertain · do not retry",PUBLISHED:"Provider confirmed publication",MANUAL:"Manual handoff · not published",MANUAL_RECORDED:"Administrator reported publication (unverified)"};
 const rearm=[undefined,"BLOCKED","CANCELLED"];
 const time=value=>value?new Date(value).toLocaleString("en-AE",{timeZone:"Asia/Dubai"}):"—";
 export default function ExecutionDialog({target,onClose}){
@@ -40,9 +40,13 @@ export default function ExecutionDialog({target,onClose}){
                 {data.connection?.displayName&&<Typography>Verified identity: {data.connection.displayName} ({data.connection.accountId})</Typography>}
                 <TextField label="Approved caption" value={data.caption} multiline minRows={3} slotProps={{input:{readOnly:true}}}/>
                 {data.media.map(asset=><Typography key={asset.id} variant="body2" sx={{overflowWrap:"anywhere"}}>{asset.name}</Typography>)}
-                {!data.mode&&<Alert severity="info">This content needs manual publishing. No public media hosting or paid API is enabled.</Alert>}
-                {data.mode&&!canArm&&rearm.includes(state)&&!data.guard&&<Alert severity="info">Connect and verify the destination in Settings before authorizing. Publishing permissions must also be granted by Meta.</Alert>}
-                {canArm&&!confirm&&<Button variant="contained" disabled={busy} onClick={()=>setConfirm(true)}>Authorize scheduled publication</Button>}
+                {["INSTAGRAM_PHOTO","THREADS_PHOTO"].includes(data.mode)&&<Alert severity="info">Approved image will be temporarily hosted on Cloudinary as a JPEG. Publishing uses the existing approval and requires an eligible Meta credential.</Alert>}
+                {data.mode==="INSTAGRAM_PHOTO_STORY"&&<Alert severity="info">The approved Story image is temporarily hosted as a 9:16 JPEG on Cloudinary, padded without cropping. No separate caption is published.</Alert>}
+                {["INSTAGRAM_VIDEO_STORY","INSTAGRAM_REEL"].includes(data.mode)&&<Alert severity="info">The validated MP4 is temporarily hosted publicly on Cloudinary. Free-plan usage is checked before upload.</Alert>}
+                {!data.mode&&<Alert severity="info">This content needs manual publishing. Check the destination, file type and size, one-file limit, Story captions (must be blank for automatic publishing), and optional Cloudinary configuration.</Alert>}
+                {data.dispatch?.reason==="VIDEO_VALIDATION_FAILED"&&<Alert severity="warning">Video validation failed. Ensure FFprobe is installed and available to the backend; use one 9:16 H.264 MP4, 4–60 seconds, at most 20 MiB with supported frame rate and audio.</Alert>}
+                {data.mode&&!canArm&&rearm.includes(state)&&!data.guard&&<Alert severity="info">Connect and verify the destination in Settings, then review this exceptional target before authorizing. Publishing permissions must also be granted by Meta.</Alert>}
+                {canArm&&!confirm&&<Alert severity="info">This is an older approval or a destination that was not armed at approval time, was blocked, or was cancelled. New eligible approvals are authorized automatically.</Alert>}{canArm&&!confirm&&<Button variant="contained" disabled={busy} onClick={()=>setConfirm(true)}>Authorize scheduled publication</Button>}
                 {canArm&&confirm&&<><Alert severity="warning">This authorizes one actual external post to the displayed account at its due time (immediately if already due), when the backend is running. The provider must grant publishing permission. A lost response will not be resent.</Alert><Button variant="contained" color="warning" disabled={busy} onClick={()=>change("authorize",{connectionVersion:data.connection.version,expectedAccountId:data.connection.accountId,confirmation:"AUTHORIZE_PUBLICATION"})}>Confirm external publication</Button><Button onClick={()=>setConfirm(false)}>Back</Button></>}
                 {state==="ARMED"&&<Button disabled={busy} color="error" onClick={()=>change("cancel")}>Cancel authorization</Button>}
                 {["SENDING","UNCERTAIN"].includes(state)&&<Alert severity="warning">Check the official account before taking any further action. AOSMM will not repeat this request, even after a restart. Do not publish a duplicate.</Alert>}

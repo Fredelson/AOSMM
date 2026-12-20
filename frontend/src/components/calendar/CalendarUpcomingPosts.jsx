@@ -8,7 +8,7 @@ import SectionHeader from "../common/SectionHeader";
 import SocialPlatformIcon from "../common/SocialPlatformIcon";
 import { getContentTypeLabel } from "../../constants/contentTypes";
 
-const statuses = { draft: "Draft", pendingApproval: "Pending approval", approved: "Approved", rejected: "Rejected", scheduled: "Scheduled", published: "Published", failed: "Failed" };
+import { labels as statuses } from "../../utils/postWorkflow";
 // Each image owns a temporary URL; video-only posts use a clear video indicator.
 function Thumbnail({ media }) {
     const file = media.find(item => item?.type && item.type.startsWith("image/")) || media[0];

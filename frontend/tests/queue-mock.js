@@ -18,5 +18,5 @@ export async function queueMock(url,options,user,respond){
         return respond(200,{targetId:id,platformId,title:p.values.title,caption:p.values.platformCaptions?.[platformId]||p.values.caption||"",media:[],preparedAt:now,published:false});
     }
     return respond(200,{control:{...control,lastTickAt:now,scanInProgress:false},serverTime:now,nextCursor:null,externalPublishingEnabled:false,
-        items:posts.filter(p=>['approved','scheduled'].includes(p.status)).flatMap(p=>(p.values.platforms||[]).map(platformId=>({id:p.id+platformId,postId:p.id,title:p.values.title,platformId,revisionNumber:1,dueAt:p.scheduledAt||now,state:control.paused?'PAUSED':p.scheduledAt&&p.scheduledAt>now?'WAITING':['x','tiktok'].includes(platformId)?'MANUAL_REQUIRED':'DUE'})))});
+        items:posts.filter(p=>['approved','scheduled'].includes(p.status)).flatMap(p=>(p.values.platforms||[]).map(platformId=>({id:p.id+platformId,postId:p.id,title:p.values.title,platformId,revisionNumber:1,dueAt:p.scheduledAt||now,dispatch:JSON.parse(localStorage.getItem('aosmm-test-execution-'+p.id+platformId)||'null'),state:control.paused?'PAUSED':p.scheduledAt&&p.scheduledAt>now?'WAITING':['x','tiktok'].includes(platformId)?'MANUAL_REQUIRED':'DUE'})))});
 }

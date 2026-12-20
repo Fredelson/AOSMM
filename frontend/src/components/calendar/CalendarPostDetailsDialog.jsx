@@ -22,7 +22,7 @@ function Attachment({ file, index }) {
     </Box>;
 }
 
-const statuses = { pendingApproval: "Pending approval", draft: "Draft", approved: "Approved", rejected: "Rejected", scheduled: "Scheduled", published: "Published", failed: "Failed" };
+import { labels as statuses, displayStatus } from "../../utils/postWorkflow";
 import { PLATFORM_LABELS as platformNames } from "../../constants/platforms";
 import { platformCaption } from "../../utils/platformUtils";
 // Format the real UTC instant, not FullCalendar's shifted display coordinate.
@@ -53,7 +53,7 @@ export default function CalendarPostDetailsDialog({ post, open, onClose, extraAc
                 </Box>
                 <Box sx={{ display: "grid", gap: 1.5, alignContent: "start", minWidth: 0 }}>
                     <Typography variant="h5" sx={{ overflowWrap: "anywhere" }}>{values.title || "Untitled draft"}</Typography>
-                    <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}><Chip label={getContentTypeLabel(values.contentType)}/><Chip label={statuses[post.status] || "Unknown status"} sx={{ bgcolor: post.status === "pendingApproval" ? "#FEF3C7" : "#F1F5F9", color: "#172B4D" }}/></Box>
+                    <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}><Chip label={getContentTypeLabel(values.contentType)}/><Chip label={statuses[displayStatus(post)] || "Unknown status"} sx={{ bgcolor: post.status === "pendingApproval" ? "#FEF3C7" : "#F1F5F9", color: "#172B4D" }}/></Box>
                     <Typography variant="subtitle2">Publishing schedule</Typography>
                     <Typography variant="body2">{scheduleLabel(post)}</Typography>
                     <Typography variant="subtitle2">Platforms</Typography>

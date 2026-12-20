@@ -12,6 +12,21 @@ const version=x=>Date.parse(x.updatedAt||x.uploadedAt)||1;
 const descriptor=(file,record)=>({id:getFileKey(file),name:file.name,type:file.type,size:file.size,lastModified:file.lastModified,
     displayName:record?.displayName||file.name,uploadedAt:record?.uploadedAt||new Date().toISOString(),canEdit:true,version:version(record||{})});
 const postView=p=>({...p,canEdit:true,version:version(p),values:{...p.values,media:p.values.media.map(f=>descriptor(f))}});
+function approvalTargets(posts,items){
+    const accounts=JSON.parse(localStorage.getItem('aosmm-test-social-fixture')||'[]');
+    return items.flatMap(item=>{
+        const p=posts.find(row=>row.id===item.id);
+        if(!p||version(p)!==item.version||p.status!=='pendingApproval')throw Error('Stale approval');
+        return p.values.platforms.map(platformId=>{
+            const media=p.values.media||[],caption=p.values.platformCaptions?.[platformId]||p.values.caption||'';
+            const base={postId:p.id,targetId:p.id+platformId,platformId,caption};
+            const supported=p.values.contentType==='post'&&(platformId==='facebook'&&((!media.length&&caption.trim())||(media.length===1&&['image/jpeg','image/png'].includes(media[0].type)&&media[0].size<=4*1024*1024))||platformId==='threads'&&!media.length&&caption.trim());
+            if(!supported)return {...base,availability:'MANUAL'};
+            const account=accounts.find(a=>a.platformId===platformId&&a.status==='VERIFIED');
+            return account?{...base,availability:'AUTOMATIC',accountId:account.externalAccountId,connectionVersion:account.version,displayName:account.displayName}:{...base,availability:'NOT_CONNECTED'};
+        });
+    });
+}
 export async function workspaceMock(url,options,user,respond){
     try{
         const path=url.pathname.split('/workspace/')[1],method=options.method||'GET';
@@ -38,11 +53,18 @@ export async function workspaceMock(url,options,user,respond){
         if(path.startsWith('posts/')&&method==='PATCH'){
             const existing=posts.find(p=>p.id===path.slice(6));return respond(200,postView(await postStore.getState().save(values(input.values),input.status,existing)));
         }
+        if(path==='posts/approval-preview'){
+            if(!user.roles.includes('ADMINISTRATOR'))return respond(403,null,{message:'Administrator only'});
+            return respond(200,{targets:approvalTargets(posts,input.items)});
+        }
         if(path==='posts/actions'){
             if(['approve','reject'].includes(input.action)&&!user.roles.includes('ADMINISTRATOR'))return respond(403,null,{message:'Administrator only'});
             const expected=input.items.map(x=>posts.find(p=>p.id===x.id));if(expected.some((p,i)=>!p||version(p)!==input.items[i].version))throw Error('Stale post');
+            const destinations=input.action==='approve'&&Array.isArray(input.destinations)?approvalTargets(posts,input.items).filter(t=>t.availability==='AUTOMATIC'):[];
+            if(Array.isArray(input.destinations)&&(destinations.length!==input.destinations.length||destinations.some(t=>!input.destinations.some(d=>d.targetId===t.targetId&&d.accountId===t.accountId&&d.connectionVersion===t.connectionVersion))))throw Error('Stale destinations');
             if(input.action==='reschedule')await postStore.getState().reschedule(expected[0],input.slot.scheduleDate,input.slot.scheduleTime);
             else await postStore.getState().mutate(expected,input.action,input.action==='reject'?{rejectionReason:input.reason}:input.action==='bulkSchedule'?{slots:input.slots}:input.values);
+            for(const t of destinations)localStorage.setItem('aosmm-test-execution-'+t.targetId,JSON.stringify({state:'ARMED',version:1,reason:'APPROVAL_AUTHORIZED',accountId:t.accountId,updatedAt:new Date().toISOString()}));
             const updated=await readPosts();return respond(200,expected.map(p=>{const next=updated.find(x=>x.id===p.id);return next?postView(next):{id:p.id,archived:true};}));
         }
         if(path.startsWith('posts/')&&path.endsWith('/repeat')){

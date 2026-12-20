@@ -1461,6 +1461,84 @@
         }
       }
     },
+    "/api/v1/workspace/posts/approval-preview": {
+      "post": {
+        "summary": "Read-only administrator preview of current immutable revision and exact publication destinations",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden or CSRF blocked"
+          },
+          "409": {
+            "description": "Stale record or conflict"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-AOSMM-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Post versions and the administrator session are rechecked. Returns targets with availability AUTOMATIC, MANUAL, NOT_CONNECTED or PREVIOUS_ATTEMPT. Automatic entries bind an accountId and connectionVersion. No credentials, writes or provider calls."
+      }
+    },
     "/api/v1/workspace/posts/actions": {
       "post": {
         "summary": "Atomic post edit, submit, archive, reschedule, bulk schedule, administrator approve/reject",
@@ -1506,7 +1584,8 @@
               }
             }
           }
-        }
+        },
+        "description": "For new administrator approvals with the execution service enabled, preview exact destinations first and include the automatic targets' targetId, accountId and connectionVersion in destinations. Approval, queue plans and ARMED dispatch rows commit atomically. No provider request occurs in the approval HTTP transaction."
       }
     },
     "/api/v1/workspace/posts/{id}/repeat": {

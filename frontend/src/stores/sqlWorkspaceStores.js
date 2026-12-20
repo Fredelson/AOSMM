@@ -40,6 +40,7 @@ export function createSqlPostStore(){
             mutate:(expected,action,values)=>serialize(async()=>{
                 if(!expected.length)throw Error('Select at least one post.');
                 const body={items:expected.map(token),action};
+                if(action==='approve'&&Array.isArray(values?.destinations))body.destinations=values.destinations;
                 if(action==='edit')body.values=editFields(values);
                 if(action==='reject')body.reason=String(values?.rejectionReason||'').trim();
                 if(action==='bulkSchedule')body.slots=Object.fromEntries(expected.map(p=>[p.id,{scheduleDate:values?.slots?.[p.id]?.scheduleDate,scheduleTime:values?.slots?.[p.id]?.scheduleTime}]));

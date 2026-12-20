@@ -11,6 +11,7 @@ import { Chip } from "@mui/material";
 /**
  * Centralized status appearance.
  */
+import { labels } from "../../utils/postWorkflow";
 const STATUS_CONFIG = {
     scheduled: {
         label: "Scheduled",
@@ -68,7 +69,7 @@ function PostStatusChip({
     // Retrieve the appropriate appearance
     const config =
         STATUS_CONFIG[statusKey] || {
-            label: "Unknown",
+            label: labels[status] || "Unknown",
             background: "#F1F5F9",
             color: "#64748B",
         };

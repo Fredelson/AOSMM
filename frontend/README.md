@@ -25,11 +25,13 @@ with caption/media, never automatic publication or a fake published status.
 See backend/docs/step21-social.md for account setup and limitations.
 
 ## Step 22: publication execution
-Open each approved queue destination's Publication details. Inspect its
-caption and verified account, explicitly authorize a supported scheduled
-publication or reserve a manual handoff, and refresh the outcome. An uncertain
-or interrupted request is never automatically replayed. The existing approval,
-content management, layout and five-platform planning UI are retained.
+Review exact destination identities, caption, media and schedule in Approval
+Center. Confirm once to authorize eligible connected Facebook/Threads content.
+Publishing Queue monitors execution, supports pause/cancellation and manual
+handoff, and allows explicit review of older unarmed or blocked targets. An
+uncertain or interrupted request is never automatically replayed. Dashboard,
+Calendar, Manage Posts and reports use receipt-backed publication status while
+the original approval status remains unchanged.
 
 ## Step 23
 Analytics → Social media insights now reads SQL-backed, source-separated measurements. Administrators can record counts, filter and export reports, and opt in to read-only synchronization. Missing data remains N/A.

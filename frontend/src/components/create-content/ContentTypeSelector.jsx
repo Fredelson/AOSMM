@@ -75,6 +75,13 @@ export default function ContentTypeSelector({
                 Content Type
             </Typography>
 
+            {value === CONTENT_TYPES.STORY && <Typography variant="body2" color="text.secondary" sx={{mb:1.5}}>
+                Automatic Facebook Page / Instagram Stories: one JPG or PNG up to 4 MiB, or one compatible MP4 up to 20 MiB. Leave captions blank and place promotional text in the artwork itself.
+            </Typography>}
+            {value === CONTENT_TYPES.REEL && <Typography variant="body2" color="text.secondary" sx={{mb:1.5}}>
+                Automatic Facebook / Instagram Reels: one vertical 9:16 H.264 MP4, 4–60 seconds, up to 20 MiB. Optional AAC audio. The original video must meet the publishing profile.
+            </Typography>}
+
             {/* Original responsive card layout */}
             <Box
                 role="group"

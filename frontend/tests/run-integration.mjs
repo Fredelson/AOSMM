@@ -136,7 +136,10 @@ try{
     await visit("/tests/integration.html?token="+token);
     const tests=await until(()=>evaluate("window.__AOSMM_TEST_RESULTS__"),"IndexedDB and workflow checks",90000);
     for(const result of tests.results){console.log(result.ok?"PASS":"FAIL",result.name);if(!result.ok)failures.push(result.name+": "+result.error);}
-    assert(tests.results.length===15,"Incomplete repository test run");
+    // The publication-receipt regression adds the sixteenth repository case.
+    // Keep this exact count so an incomplete or prematurely terminated run cannot pass.
+    assert(tests.results.length===16&&new Set(tests.results.map(r=>r.name)).size===16,
+        "Incomplete repository test run: expected 16 distinct checks, received "+tests.results.length);
     assert(tests.results.every(r=>r.ok),"Repository checks failed");
     const fixture=tests.fixture;
     await check("Dashboard shows persisted counts, title, configured handle and no sample data",async()=>{
@@ -152,11 +155,21 @@ try{
         await visit("/manage-posts?status=draft");await has("Dashboard draft record");
         assert(!await evaluate("document.querySelector('tbody').innerText.includes('Integration draft')"),"Status link not filtered");
     });
-    await check("Approval Center actual confirm persists a manual decision",async()=>{
-        await visit("/approval-center?postId="+encodeURIComponent(fixture.pendingId));await has("Batch pending");await click("approve");await has("Confirm approve");await click("Confirm");await has("Post changes saved.");
+    await check("Approval Center reviews exact destination and arms it in one confirmation",async()=>{
+        await evaluate(`localStorage.setItem("aosmm-test-social-fixture",JSON.stringify([{platformId:"facebook",status:"VERIFIED",version:1,displayName:"Fixture business",externalAccountId:"42"}]));true`);
+        await visit("/approval-center?postId="+encodeURIComponent(fixture.pendingId));await has("Batch pending");await click("approve");await has("Confirm approve");
+        await has("Fixture business (42)");await has("Manual publishing required");await click("Confirm approval & schedule");await has("Post changes saved.");
+        const binding=await evaluate(`JSON.parse(localStorage.getItem("aosmm-test-execution-"+${JSON.stringify(fixture.pendingId)}+"facebook"))`);
+        assert(binding?.state==="ARMED"&&binding.reason==="APPROVAL_AUTHORIZED"&&binding.accountId==="42","Single approval did not arm reviewed destination");
+        assert(!await evaluate(`localStorage.getItem("aosmm-test-execution-"+${JSON.stringify(fixture.pendingId)}+"instagram")`),"Unsupported target armed");
         await visit("/manage-posts?postId="+encodeURIComponent(fixture.pendingId));await has("Scheduled");
         const status=await evaluate(`(async()=>{const r=await import('/src/utils/postDatabase.js');return (await r.readPosts()).find(p=>p.id===${JSON.stringify(fixture.pendingId)}).status})()`);
         assert(status==="scheduled","Approval was not persisted");
+        await visit("/publishing-queue");await has("Batch pending");
+        await until(()=>evaluate(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.innerText.includes('Batch pending')&&r.querySelector('[aria-label=Facebook]'));const btn=row&&[...row.querySelectorAll('button')].find(b=>b.textContent.trim()==='Publication details');if(!btn)return false;btn.click();return true;})()`),"single approval details");
+        await has("Authorized · waiting for due time");
+        assert(!await evaluate(`[...document.querySelectorAll('[role="dialog"] button')].some(b=>b.textContent.trim()==='Authorize scheduled publication')`),"Second approval still offered");
+        await click("Close");await evaluate(`localStorage.removeItem("aosmm-test-social-fixture");true`);
     });
     await check("Media Library deep link displays saved renamed file",async()=>{
         await visit("/media-library?mediaId="+encodeURIComponent(fixture.mediaId));await has("Renamed integration flyer");await has("Showing the selected media record.");
@@ -202,7 +215,7 @@ try{
         await visit("/campaigns");await has("Dubai winter");await click("View posts");await has("Campaign: Dubai winter");await has("Five channel campaign");
     });
     await check("Server queue pause persists across reload without external job",async()=>{
-        await visit("/publishing-queue");await has("Each eligible target needs explicit external publication authorization");await has("Queue active");await click("Pause queue");await has("Queue paused");await visit("/publishing-queue");await has("Queue paused");await click("Resume queue");await has("Queue active");
+        await visit("/publishing-queue");await has("New administrator approvals automatically authorize eligible reviewed destinations");await has("Queue active");await click("Pause queue");await has("Queue paused");await visit("/publishing-queue");await has("Queue paused");await click("Resume queue");await has("Queue active");
     });
     await check("Meta identity controls verify and disconnect without persisting browser access token",async()=>{
         await visit("/settings?tab=social-accounts");await has("Verify and connect");
@@ -220,7 +233,7 @@ try{
         assert(await evaluate("document.querySelector('[role=dialog] textarea').value==='Approved manual caption'"),"Approved platform override mismatch");
         await click("Close");
     });
-    await check("External publishing requires a second explicit authorization and can be cancelled before dispatch",async()=>{
+    await check("Older unarmed targets require explicit destination review and support cancellation before dispatch",async()=>{
         await visit("/publishing-queue");await has("Integration draft");
         await until(()=>evaluate(`(()=>{const row=[...document.querySelectorAll('tbody tr')].find(r=>r.innerText.includes('Integration draft')&&r.querySelector('[aria-label=Facebook]'));const btn=row&&[...row.querySelectorAll('button')].find(b=>b.textContent.trim()==='Publication details');if(!btn)return false;btn.click();return true;})()`),"Facebook details");
         await has("Authorize scheduled publication");await click("Authorize scheduled publication");await has("This authorizes one actual external post");await click("Confirm external publication");await has("Authorized · waiting for due time");await click("Cancel authorization");await has("Authorization cancelled");await click("Close");

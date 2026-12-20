@@ -1,7 +1,9 @@
 /** Shared local approval rules; never claim actual publishing. */
 import { createContentSchema } from "../schemas/createContentSchema";
 import { scheduleInstant, validateSchedule } from "./scheduleUtils";
-export const labels = {draft:"Draft",pendingApproval:"Pending approval",approved:"Approved",rejected:"Rejected",scheduled:"Scheduled",published:"Published",failed:"Failed"};
+export const labels = {draft:"Draft",pendingApproval:"Pending approval",approved:"Approved",rejected:"Rejected",scheduled:"Scheduled",published:"Published",failed:"Failed",partiallyPublished:"Partially published",manualPublished:"Manually reported",publicationUncertain:"Needs verification",publishing:"Publishing",partiallyManual:"Partially reported",publicationBlocked:"Publishing blocked"};
+// Keep the workflow status for approval and mutation rules.
+export const displayStatus = p => p.displayStatus || p.status;
 export const editable = p => p.canEdit!==false && ["draft","pendingApproval","approved","scheduled","rejected","failed"].includes(p.status);
 // A monotonic timestamp is also the optimistic concurrency token.
 export function nextPostTimestamp(post) {

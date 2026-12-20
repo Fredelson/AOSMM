@@ -23,8 +23,8 @@ try {
     const queue=auth?createQueue(database.prisma,auth,{executionEnabled:true}):null;
     const social=auth?createSocial(database.prisma,auth,process.env.AOSMM_AUTH_KEY,{executionEnabled:true}):null;
     const storage=auth?createStorage():null;
-    const workspace=auth?createWorkspace(database.prisma,auth,storage,queue):null;
     const execution=auth?createExecution(database.prisma,auth,storage,process.env.AOSMM_AUTH_KEY):null;
+    const workspace=auth?createWorkspace(database.prisma,auth,storage,queue,execution):null;
     const analytics=auth?createAnalytics(database.prisma,auth,process.env.AOSMM_AUTH_KEY):null;
     const automation=auth?createAutomation(database.prisma,auth,process.env.AOSMM_AUTH_KEY):null;
     const ai=auth?createAi(database.prisma,auth):null;
